@@ -6,11 +6,11 @@
 
 ## 主要特性
 
-- **作品集首页**：动态统计项目数量、技术栈与分类，卡片式浏览全部子项目
-- **主题系统**：支持浅色、深色、粉色、蓝色、青色、橙色六套主题，快捷键 `1`–`6` 切换，偏好持久化至本地存储
-- **Canvas 背景**：主页嵌入可拖拽的无限网格 Canvas，与主题联动，支持鼠标滚轮缩放和拖拽
+- **作品集首页**：按工具、游戏和动画筛选卡片，支持随机进入一个项目，自动统计项目和标签数量
+- **主题系统**：支持浅色、深色、粉色、蓝色四套主题，快捷键 `1`–`4` 切换，主题偏好保存在本地
+- **Canvas 背景**：主页嵌入可拖动的无限网格 Canvas，与主题联动，探索模式支持滚轮和双指缩放
 - **四象限画布**：左上是个人信息，右上是自动俄罗斯方块，左下是 12×12 种子寻路贪吃蛇，右下是随机主题方块背景。资料和游戏跟随网格移动，首页标题和项目卡片保持页面布局
-- **独立子项目**：每个子目录自成一体，包含独立的 `index.html` 入口
+- **独立子项目**：站内项目各有 `index.html` 入口，卡片也可链接到外部项目
 - **响应式布局**：移动端友好，适配常见现代浏览器
 - **模块化架构**：JavaScript 采用模块化设计，代码结构清晰，易于维护和扩展
 
@@ -20,21 +20,27 @@
 |------|------|------|------|
 | ABC 交互应用 | Tool | [projects/ABC/](projects/ABC/) | 查询英文缩写与网络用语，基于 Vue.js |
 | ClickHere 游戏 | Game | [projects/ClickHere/](projects/ClickHere/) | 点击反应游戏，含音效与动画 |
+| PinkBang 特效 | Animation | [projects/PinkBang/](projects/PinkBang/) | CSS 动画与粒子特效 |
 | 计数器应用 | Game | [projects/counter/](projects/counter/) | 数字小球数量判断游戏，连接外部 API |
 | CPS 测试器 | Tool | [projects/cps/](projects/cps/) | 点击速度（CPS）测试与统计 |
+| 打字练习 | Tool | [projects/typing/](projects/typing/) | 在线练习打字速度和准确率 |
 | 错误选择 | Game | [projects/error-choice/](projects/error-choice/) | 交互式选择后果演示 |
 | 收藏夹样式 | Tool | [projects/favorites-style/](projects/favorites-style/) | 浏览器书签美化样式工具，支持文件上传与查看 |
+| 圆周率记忆游戏 | Game | [projects/pi-memory/](projects/pi-memory/) | 圆周率背诵练习 |
+| Color Blind Runner | Game | [game.jlands.cn](https://game.jlands.cn) | 基于颜色可见性规则的多人在线生存游戏 |
+| 双色争夺战 | Game | [game2.jlands.cn](https://game2.jlands.cn) | 在线双人颜色翻转对战 |
+| 装甲前线 | Game | [fun.jlands.cn](https://fun.jlands.cn) | 多人合作坦克游戏 |
 | 膨胀圆圈挑战 | Game | [projects/fill-ring/](projects/fill-ring/) | 高难度反应力 Canvas 游戏 |
-| 圆周率记忆 | Education | [projects/pi-memory/](projects/pi-memory/) | 圆周率背诵练习工具 |
 | 2D 挖矿世界 | Game | [projects/2d-miner-game/](projects/2d-miner-game/) | 像素风 2D 挖矿游戏，挖掘方块、合成镐子、探索地下世界 |
 | 自动贪吃蛇 | Game | [projects/AI-sanke/](projects/AI-sanke/) | AI 自动寻路贪吃蛇，20×20 网格自动运行并记录最高分 |
 | 无限交互网格 | Tool | [projects/grid-painting/](projects/grid-painting/) | 可无限平移缩放的交互网格画布，点击高亮线条与斜对角 |
+| 彩色模糊背景 | Animation | [projects/colorful-blur-bg/](projects/colorful-blur-bg/) | 基于 Canvas 的彩色模糊背景动画 |
 
 ### 项目分类
 
-- **游戏类**：ClickHere、Counter、Error-choice、Fill-ring、2D-miner-game、AI-sanke
-- **工具类**：ABC、CPS、Favorites-style、Grid-painting
-- **教育类**：Pi-memory
+点击首页介绍下方的箭头可跳到项目分类。分类由 [js/projects-data.js](js/projects-data.js) 中的 `type` 生成，切换时会更新数量并播放卡片过渡动画。系统启用「减少动态效果」时会省略动画。
+
+点击「随机项目」会从全部项目中抽取一个，抽取范围独立于当前筛选。站内项目在当前标签页打开，外部项目在新标签页打开。
 
 旧版本实现保存在 [old/](old/) 目录下，包含早期迭代和实验性功能。
 
@@ -55,9 +61,9 @@
 - **模块化 JavaScript**：采用控制器模式，核心模块包括：
   - `ThemeManager`：主题管理与持久化
   - `CanvasBackgroundController`：Canvas 网格背景控制
-  - `ProjectDisplayController`：项目卡片展示
+  - `ProjectDisplayController`：项目卡片、分类筛选和随机跳转
   - `HomepageController`：主页统一初始化
-- **主题系统**：基于 CSS 自定义属性（CSS Variables），支持六套预设主题
+- **主题系统**：基于 CSS 自定义属性（CSS Variables）切换站点与画布配色
 - **响应式设计**：使用媒体查询和相对单位，适配多种屏幕尺寸
 
 ### 外部依赖
@@ -78,7 +84,7 @@
 
 原点右下 `(0, 0)` 前往关于我，左上 `(-1, -1)` 返回首页，右上 `(0, -1)` 前往贪吃蛇，左下 `(-1, 0)` 前往俄罗斯方块。四个导航按钮带平移动画。资料和游戏的文字及按钮位于项目卡片后方。普通视图保持原始比例，滚轮用于滚动首页项目列表。进入探索模式后可缩放画布。
 
-点击左下「探索画布」进入探索模式，可使用菜单查看全景或定位各区，此时才允许滚轮与双指缩放。「返回首页」、原点返回按钮或 `Esc` 会退出探索模式，并以动画恢复默认视图。
+点击左下「探索画布」进入探索模式，可使用菜单查看全景或定位各区，此时才允许滚轮与双指缩放。「关于我」位于左上象限，右边缘和下边缘距中心线各两格。探索菜单固定在视口底部，并叠在「关于我」面板上方，拖动或缩放造成重叠时仍可操作菜单。「返回首页」、原点返回按钮或 `Esc` 会退出探索模式，并以动画恢复默认视图。
 
 返回默认视图会定位到首页介绍顶部。左下贪吃蛇棋盘为 12×12，右边距纵轴两格、上边距横轴两格。右上俄罗斯方块为 10×16，左边距纵轴两格、下边距横轴两格。两款游戏下方均有本局重置、关于我、另一款游戏和返回首页按钮，位置与棋盘一起平移和缩放。
 
@@ -86,13 +92,13 @@
 
 当前资料为 AckerLi，`birthDate: '2004-11-16'` 按上海时区的当前日期自动计算周岁，并在生日更新。`links` 已配置哔哩哔哩、网易云音乐、QQ、邮箱、GitHub 五个图标链接。每项填写 `label`、`icon`、`url`，内置图标键包括 `github`、`bilibili`、`netease`、`qq`、`mail`、`link`、`phone`、`wechat`、`video`；空链接自动隐藏。`avatar` 可填写站内图片路径或 HTTP(S) 图片地址；留空显示名字缩写。
 
-当前头像使用 `assets/profile.png`。鼠标移动时轻微倾斜，点击、触摸或通过 Enter / Space 激活时轻摇；系统启用「减少动态效果」时停止这些运动。图片无法加载时保留名字缩写。
+当前头像使用 `assets/profile.jpg`。鼠标移动时轻微倾斜，点击、触摸或通过 Enter / Space 激活时轻摇。系统启用「减少动态效果」时停止这些运动。图片无法加载时保留名字缩写。
 
 贪吃蛇从开局计算当前食物的最短路径，并模拟吃到后的脱困能力；根据蛇身和食物动态重排安全路线，不沿固定环路刷分。Worker 后台试算 8 条完整获胜候选，选择总步数最少的一条播放；这里的最少步数是候选之间的比较，不代表整局全局最优的数学证明。每次打开页面或完成一局都会生成新随机种子，种子和计算结果只在控制台输出，棋盘底部没有种子控件或状态文字。
 
 控制台可执行 `canvasSnakeDebug.newSeed()` 生成新种子，执行 `canvasSnakeDebug.restart('某个种子')` 复现路线，读取 `canvasSnakeDebug.seed` 查看当前种子。贪吃蛇标题下显示尺寸和当前得分，棋盘下方「重置」每次生成新种子并重新计算路线。Worker 不可用时降级为实时安全寻路。俄罗斯方块的「重置」会清空棋盘、分数和消行数，保持自动落子、消行及重开。
 
-逻辑与坐标交互测试：`node --test tests/canvas-games.test.cjs tests/canvas-world.test.cjs tests/canvas-profile.test.cjs`。本机安装 Edge 后可运行 `node tests/canvas-browser.test.cjs`，验证资料和年龄、四角导航、模式缩放限制、控制台种子、真实鼠标/触摸和四套主题，并生成截图；其他 Chromium 路径可通过 `EDGE_PATH` 指定。
+运行 `node --test tests/canvas-games.test.cjs tests/canvas-world.test.cjs tests/canvas-profile.test.cjs` 检查游戏逻辑、画布坐标和个人资料。本机安装 Edge 后可运行 `node tests/canvas-browser.test.cjs`，检查项目分类、随机跳转、探索菜单层级、画布交互和主题，并生成截图。其他 Chromium 路径可通过 `EDGE_PATH` 指定。
 
 ### 本地运行
 
@@ -126,21 +132,19 @@ php -S localhost:8000
 
 ### 主题切换
 
-- **快捷键**：按键盘数字键 `1`–`6` 快速切换主题
-- **鼠标操作**：点击页面左上角的主题切换按钮
+- **快捷键**：按键盘数字键 `1`–`4` 快速切换主题
+- **鼠标操作**：点击页面右上角的主题切换按钮
 - **主题列表**：
   1. 浅色主题（默认）
   2. 深色主题
   3. 粉色主题
   4. 蓝色主题
-  5. 青色主题
-  6. 橙色主题
 
 ### Canvas 背景操作
 
 - **拖拽**：按住鼠标左键拖动网格
-- **缩放**：鼠标滚轮放大/缩小
-- **重置**：刷新页面恢复默认视图
+- **缩放**：在探索模式下使用滚轮或双指缩放
+- **返回**：通过「返回首页」或 `Esc` 恢复默认视图
 
 ## 项目结构
 
@@ -161,7 +165,7 @@ Personal-Portfolio/
 │   ├── canvas-background-controller.js # Canvas 背景交互控制
 │   ├── homepage-theme-adapter.js       # 主页主题适配器
 │   ├── projects-data.js                # 子项目元数据配置
-│   ├── project-display-controller.js   # 项目卡片渲染控制
+│   ├── project-display-controller.js   # 项目卡片、分类和随机跳转
 │   ├── homepage-controller.js          # 主页总控制器（初始化入口）
 │   └── site-meta.js                    # 站点元信息
 ├── projects/                           # 子项目目录
@@ -242,14 +246,16 @@ projects/project-name/
 3. 在 `js/projects-data.js` 中添加项目元数据：
    ```javascript
    {
-     name: '项目名称',
-     path: 'projects/project-name/',
+     name: 'project-name',
+     title: '项目名称',
+     type: 'Tool',
+     folder: 'projects/project-name',
      description: '项目简介',
      tags: ['标签1', '标签2'],
-     status: 'active'
+     icon: '🧩'
    }
    ```
-4. 刷新主页即可看到新项目卡片
+4. 外部项目可填写 `url` 作为入口。刷新主页即可看到新项目卡片，新项目会加入分类和随机抽取范围
 
 ## 开发指南
 
@@ -394,7 +400,7 @@ git push origin gh-pages
 A: 可能是以下原因：
 - 项目文件不存在或路径错误
 - 浏览器安全策略限制（使用本地服务器而非 `file://` 协议）
-- 项目在 `projects-data.js` 中的 `status` 设为 `'inactive'`
+- `projects-data.js` 中的外部 `url` 已失效
 
 ### Q: 主题切换后刷新页面主题丢失？
 
@@ -467,7 +473,7 @@ A: 可以。每个子项目都是独立的，可以直接打开其 `index.html` 
 ## 联系方式
 
 - **网站**：[items.jlands.cn](https://items.jlands.cn)
-- **作者**：Jlands
+- **作者**：AckerLi
 - **年份**：2025–2028
 
 ---

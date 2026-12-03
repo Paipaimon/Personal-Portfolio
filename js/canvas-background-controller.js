@@ -10,11 +10,12 @@ class CanvasBackgroundController {
             erasableBlocks: [], maxErasableBlocks: 400, frameCount: 0, fps: 60
         };
         // Grid-cell bounds, independent of viewport size or camera position.
+        const profile = { x: -12, y: -11, w: 10, h: 9 };
         this.regions = {
-            profile: { x: -12, y: -10, w: 10, h: 9 },
+            profile,
             snake: { x: -14, y: 2, w: 12, h: 12 },
             tetris: { x: 2, y: -18, w: 10, h: 16 },
-            profileView: { x: -12, y: -10, w: 12, h: 10 },
+            profileView: { ...profile, w: profile.w + 2, h: profile.h + 1 },
             overview: { x: -16, y: -20, w: 30, h: 36 }
         };
         this.snake = new CanvasGames.AutoSnake();

@@ -116,7 +116,21 @@ class ProjectDisplayController {
         });
 
         this.renderProjectFilters(projectList, counts);
+        const randomButton = document.getElementById('randomProject');
+        if (randomButton) {
+            randomButton.disabled = !this.projects.length;
+            randomButton.onclick = () => this.openRandomProject();
+        }
         console.log(`已渲染 ${this.projects.length} 个项目`);
+    }
+
+    openRandomProject() {
+        if (!this.projects.length) return;
+
+        const project = this.projects[Math.floor(Math.random() * this.projects.length)];
+        const { href, external } = this.getProjectLink(project);
+        if (external) window.open(href, '_blank', 'noopener,noreferrer');
+        else window.location.assign(href);
     }
 
     renderProjectFilters(projectList, counts) {
@@ -128,7 +142,7 @@ class ProjectDisplayController {
         const buttons = [[null, this.projects.length], ...counts].map(([type, count]) => {
             const button = document.createElement('button');
             button.type = 'button';
-            button.className = 'project-category';
+            button.className = 'project-catalog-button project-category';
             button.setAttribute('aria-pressed', String(this.activeType === type));
             button.setAttribute('aria-controls', projectList.id);
 

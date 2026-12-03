@@ -1,0 +1,7 @@
+/* From this folder:
+ * npm install --no-save --package-lock=false tailwindcss@4.3.0 @tailwindcss/cli@4.3.0
+ * npx @tailwindcss/cli -i tailwind.css -o styles.css --minify
+ */
+@import "tailwindcss" source(none);
+@source "./index.html";
+@source "./typing.js";

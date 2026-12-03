@@ -248,7 +248,7 @@
         .project-catalog-heading {
             display: flex;
             flex-wrap: wrap;
-            align-items: baseline;
+            align-items: center;
             gap: 8px 16px;
             margin-bottom: 14px;
             color: var(--homepage-stat-color);
@@ -270,7 +270,7 @@
             gap: 8px;
         }
 
-        .project-category {
+        .project-catalog-button {
             position: relative;
             display: inline-flex;
             align-items: center;
@@ -291,6 +291,16 @@
             transition: translate 180ms ease, scale 180ms ease, color 250ms ease, box-shadow 250ms ease !important;
         }
 
+        .project-random {
+            background: linear-gradient(#0002, #0002), var(--homepage-link-bg);
+            color: #fff;
+        }
+
+        .project-random:disabled {
+            opacity: 0.5;
+            cursor: default;
+        }
+
         .project-category-count {
             min-width: 1.7em;
             padding: 2px 5px;
@@ -302,16 +312,16 @@
         }
 
         @media (hover: hover) {
-            .project-category:hover {
+            .project-catalog-button:enabled:hover {
                 translate: 0 -3px;
             }
         }
 
-        .project-category:active {
+        .project-catalog-button:enabled:active {
             scale: 0.96;
         }
 
-        .project-category:focus-visible {
+        .project-catalog-button:focus-visible {
             outline: 2px solid var(--homepage-stat-color);
             outline-offset: 3px;
         }
@@ -341,12 +351,12 @@
         }
 
         @media (prefers-reduced-motion: reduce) {
-            .project-category:is(:hover, :active) {
+            .project-catalog-button:enabled:is(:hover, :active) {
                 translate: none;
                 scale: none;
             }
 
-            .project-category {
+            .project-catalog-button {
                 transition: none !important;
             }
 
@@ -751,6 +761,9 @@
             <div class="project-catalog-heading">
                 <h2 id="projectCatalogTitle">项目分类</h2>
                 <p id="projectResultCount" role="status"></p>
+                <button type="button" class="project-catalog-button project-random" id="randomProject" disabled>
+                    <span aria-hidden="true">🎲</span> 随机项目
+                </button>
             </div>
             <div class="project-filters" id="projectFilters" role="group" aria-labelledby="projectCatalogTitle"></div>
             <div class="project-list" id="projectList"></div>

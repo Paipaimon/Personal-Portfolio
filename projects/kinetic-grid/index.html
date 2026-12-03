@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>&#8203;</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #080808;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: crosshair;
+      touch-action: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('c');
+      const ctx = canvas.getContext('2d', { alpha: false });
+
+      const HALF_PI = Math.PI * 0.5;
+      const STEP = 18;
+      const BASE_HALF_LEN = 6.2;
+      const MAX_HALF_LEN = 8.4;
+      const BASE_WIDTH = 3.8;
+      const MAX_WIDTH = 5.6;
+      const RADIUS = 165;
+      const RADIUS_SQ = RADIUS * RADIUS;
+
+      let width = 0;
+      let height = 0;
+      let dpr = 1;
+      let cols = 0;
+      let rows = 0;
+      let count = 0;
+      let originX = 0;
+      let originY = 0;
+
+      let homeX, homeY, baseAngle, angle, angVel, ox, oy, vx, vy, bright, spinBias;
+      const waves = [];
+
+      const pointer = {
+        x: -9999,
+        y: -9999,
+        tx: -9999,
+        ty: -9999,
+        vx: 0,
+        vy: 0,
+        active: false,
+        presence: 0
+      };
+
+      function shortestHalfTurnDelta(from, to) {
+        let d = (to - from) % Math.PI;
+        if (d > HALF_PI) d -= Math.PI;
+        else if (d < -HALF_PI) d += Math.PI;
+        return d;
+      }
+
+      function initGrid() {
+        width = Math.max(1, window.innerWidth);
+        height = Math.max(1, window.innerHeight);
+        dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        cols = Math.floor((width - 12) / STEP);
+        rows = Math.floor((height - 12) / STEP);
+        count = Math.max(0, cols * rows);
+
+        originX = (width - (cols - 1) * STEP) * 0.5;
+        originY = (height - (rows - 1) * STEP) * 0.5;
+
+        homeX = new Float32Array(count);
+        homeY = new Float32Array(count);
+        baseAngle = new Float32Array(count);
+        angle = new Float32Array(count);
+        angVel = new Float32Array(count);
+        ox = new Float32Array(count);
+        oy = new Float32Array(count);
+        vx = new Float32Array(count);
+        vy = new Float32Array(count);
+        bright = new Float32Array(count);
+        spinBias = new Float32Array(count);
+
+        let idx = 0;
+        for (let r = 0; r < rows; r++) {
+          const y = originY + r * STEP;
+          for (let c = 0; c < cols; c++) {
+            const x = originX + c * STEP;
+            const b = ((r + c) & 1) === 0 ? 0 : HALF_PI;
+            homeX[idx] = x;
+            homeY[idx] = y;
+            baseAngle[idx] = b;
+            angle[idx] = b;
+            spinBias[idx] = ((r ^ c) & 1) === 0 ? 1e-4 : -1e-4;
+            idx++;
+          }
+        }
+      }
+
+      function onPointerMove(e) {
+        const nx = e.clientX;
+        const ny = e.clientY;
+        if (!pointer.active) {
+          pointer.x = nx;
+          pointer.y = ny;
+        }
+        pointer.tx = nx;
+        pointer.ty = ny;
+        pointer.active = true;
+      }
+
+      function onPointerLeave() {
+        pointer.active = false;
+      }
+
+      function onPointerDown(e) {
+        const wx = e.clientX;
+        const wy = e.clientY;
+        pointer.tx = wx;
+        pointer.ty = wy;
+        pointer.x = wx;
+        pointer.y = wy;
+        pointer.active = true;
+
+        const maxR = Math.hypot(
+          Math.max(wx, width - wx),
+          Math.max(wy, height - wy)
+        ) + 40;
+        waves.push({ x: wx, y: wy, prevR: 0, currR: 0, maxR });
+      }
+
+      window.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointerdown', onPointerDown);
+      document.addEventListener('mouseleave', onPointerLeave);
+      window.addEventListener('blur', onPointerLeave);
+      window.addEventListener('resize', initGrid);
+
+      initGrid();
+
+      let lastTime = performance.now();
+
+      function frame(now) {
+        const dt = Math.min((now - lastTime) / 16.6667, 2.5);
+        lastTime = now;
+
+        const prevX = pointer.x;
+        const prevY = pointer.y;
+        const lerp = 1 - Math.pow(0.62, dt);
+        if (pointer.active) {
+          pointer.x += (pointer.tx - pointer.x) * lerp;
+          pointer.y += (pointer.ty - pointer.y) * lerp;
+          pointer.presence += (1 - pointer.presence) * (1 - Math.pow(0.82, dt));
+        } else {
+          pointer.presence *= Math.pow(0.88, dt);
+        }
+
+        const instVx = (pointer.x - prevX) / Math.max(dt, 0.25);
+        const instVy = (pointer.y - prevY) / Math.max(dt, 0.25);
+        pointer.vx = pointer.vx * Math.pow(0.75, dt) + instVx * 0.35;
+        pointer.vy = pointer.vy * Math.pow(0.75, dt) + instVy * 0.35;
+
+        const speed = Math.hypot(pointer.vx, pointer.vy);
+        const velMix = speed > 0.2 ? Math.min(speed / 16, 0.78) : 0;
+        let vDoubleX = 0;
+        let vDoubleY = 0;
+        if (velMix > 0) {
+          const invSp = 1 / speed;
+          const ux = pointer.vx * invSp;
+          const uy = pointer.vy * invSp;
+          vDoubleX = ux * ux - uy * uy;
+          vDoubleY = 2 * ux * uy;
+        }
+
+        for (let w = waves.length - 1; w >= 0; w--) {
+          const wave = waves[w];
+          wave.prevR = wave.currR;
+          wave.currR += 9.8 * dt;
+          if (wave.currR - 24 > wave.maxR) {
+            waves.splice(w, 1);
+          }
+        }
+
+        const mx = pointer.x;
+        const my = pointer.y;
+        const pres = pointer.presence;
+        const angDamp = Math.pow(0.78, dt);
+        const posDamp = Math.pow(0.76, dt);
+        const brightDecay = Math.pow(0.88, dt);
+
+        ctx.fillStyle = '#080808';
+        ctx.fillRect(0, 0, width, height);
+
+        ctx.lineCap = 'butt';
+        ctx.strokeStyle = 'rgb(122,122,122)';
+        ctx.lineWidth = BASE_WIDTH;
+        ctx.beginPath();
+
+        const activeIndices = [];
+
+        for (let i = 0; i < count; i++) {
+          const hx = homeX[i];
+          const hy = homeY[i];
+
+          for (let w = 0; w < waves.length; w++) {
+            const wave = waves[w];
+            const wdx = hx - wave.x;
+            const wdy = hy - wave.y;
+            const wd = Math.hypot(wdx, wdy);
+            if (wd > wave.prevR && wd <= wave.currR) {
+              baseAngle[i] = baseAngle[i] === 0 ? HALF_PI : 0;
+              angVel[i] += (spinBias[i] > 0 ? 0.24 : -0.24);
+              if (wd > 0.001) {
+                vx[i] += (wdx / wd) * 2.8;
+                vy[i] += (wdy / wd) * 2.8;
+              }
+              if (bright[i] < 0.95) bright[i] = 0.95;
+            }
+          }
+
+          let targetAngle = baseAngle[i];
+          let targetOx = 0;
+          let targetOy = 0;
+          let localBoost = 0;
+
+          if (pres > 0.005) {
+            const dx = hx - mx;
+            const dy = hy - my;
+            const dSq = dx * dx + dy * dy;
+            if (dSq < RADIUS_SQ) {
+              const d = Math.sqrt(dSq);
+              const t = 1 - d / RADIUS;
+              const ease = t * t * (3 - 2 * t) * pres;
+              localBoost = ease;
+
+              const bCos2 = baseAngle[i] === 0 ? 1 : -1;
+              let fx = bCos2;
+              let fy = 0;
+
+              if (d > 0.5) {
+                const invD = 1 / d;
+                const tx = -dy * invD;
+                const ty = dx * invD;
+                const cDoubleX = tx * tx - ty * ty;
+                const cDoubleY = 2 * tx * ty;
+
+                fx = cDoubleX * (1 - velMix) + vDoubleX * velMix;
+                fy = cDoubleY * (1 - velMix) + vDoubleY * velMix;
+
+                const push = ease * 8.0;
+                targetOx = dx * invD * push + pointer.vx * ease * 0.22;
+                targetOy = dy * invD * push + pointer.vy * ease * 0.22;
+              }
+
+              const mixX = bCos2 * (1 - ease) + fx * ease;
+              const mixY = fy * ease + spinBias[i];
+              targetAngle = 0.5 * Math.atan2(mixY, mixX);
+            }
+          }
+
+          const aDiff = shortestHalfTurnDelta(angle[i], targetAngle);
+          angVel[i] = (angVel[i] + aDiff * 0.19 * dt) * angDamp;
+          angle[i] += angVel[i] * dt;
+
+          vx[i] = (vx[i] + (targetOx - ox[i]) * 0.2 * dt) * posDamp;
+          vy[i] = (vy[i] + (targetOy - oy[i]) * 0.2 * dt) * posDamp;
+          ox[i] += vx[i] * dt;
+          oy[i] += vy[i] * dt;
+
+          const b = Math.max(localBoost, bright[i] * brightDecay);
+          bright[i] = b;
+
+          if (b < 0.015 && Math.abs(aDiff) < 0.01 && Math.abs(ox[i]) < 0.08 && Math.abs(oy[i]) < 0.08) {
+            const cx = hx + ox[i];
+            const cy = hy + oy[i];
+            const ca = Math.cos(angle[i]) * BASE_HALF_LEN;
+            const sa = Math.sin(angle[i]) * BASE_HALF_LEN;
+            ctx.moveTo(cx - ca, cy - sa);
+            ctx.lineTo(cx + ca, cy + sa);
+          } else {
+            activeIndices.push(i);
+          }
+        }
+
+        ctx.stroke();
+
+        for (let k = 0; k < activeIndices.length; k++) {
+          const i = activeIndices[k];
+          const b = bright[i];
+          const cx = homeX[i] + ox[i];
+          const cy = homeY[i] + oy[i];
+          const hl = BASE_HALF_LEN + (MAX_HALF_LEN - BASE_HALF_LEN) * b;
+          const ca = Math.cos(angle[i]) * hl;
+          const sa = Math.sin(angle[i]) * hl;
+          const lum = Math.round(122 + 133 * b);
+
+          ctx.beginPath();
+          ctx.lineWidth = BASE_WIDTH + (MAX_WIDTH - BASE_WIDTH) * b;
+          ctx.strokeStyle = `rgb(${lum},${lum},${lum})`;
+          ctx.moveTo(cx - ca, cy - sa);
+          ctx.lineTo(cx + ca, cy + sa);
+          ctx.stroke();
+        }
+
+        requestAnimationFrame(frame);
+      }
+
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>

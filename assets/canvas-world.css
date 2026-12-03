@@ -115,6 +115,7 @@ body { touch-action: pan-y; }
 #canvas-explore { left: 20px; z-index: 2; cursor: pointer; font-family: inherit; }
 #canvas-nav {
     left: 50%;
+    z-index: 1;
     transform: translateX(-50%);
     display: flex;
     align-items: center;
@@ -155,6 +156,8 @@ body.canvas-exploring { overflow-y: hidden; touch-action: none; }
 }
 
 #canvas-profile {
+    /* Keep the profile behind the navigation and other canvas controls. */
+    z-index: -1;
     width: 500px;
     height: 450px;
     padding: 34px 36px 24px;

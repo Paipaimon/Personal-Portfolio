@@ -54,7 +54,7 @@ const PROJECTS_DATA = [
         title: '打字练习',
         type: 'Tool',
         description: '在线打字练习工具，帮助提高打字速度和准确性，支持多种练习模式。',
-        tags: ['JavaScript', 'Education', 'UI/UX'],
+        tags: ['JavaScript', 'Education', 'Tailwind CSS'],
         icon: '⌨️',
         folder: 'projects/typing'
     },
@@ -84,6 +84,60 @@ const PROJECTS_DATA = [
         tags: ['AI','Memory', 'Game', 'JavaScript'],
         icon: 'π',
         folder: 'projects/pi-memory'
+    },
+    {
+        name: 'Expanding Circle Challenge',
+        title: '膨胀圆圈挑战',
+        type: 'Game',
+        description: '一款极高难度的反应力挑战游戏。玩家需要根据中心颜色的切换快速反应按住对应的键来填充圆圈。',
+        tags: ['AI','Canvas', 'Game Loop', 'Reaction'],
+        icon: '⭕',
+        folder: 'projects/fill-ring'
+    },
+    {
+        name: '2D Miner Game',
+        title: '2D 挖矿世界',
+        type: 'Game',
+        description: '像素风 2D 挖矿游戏，挖掘方块、合成镐子、探索地下世界。',
+        tags: ['AI', 'Canvas', 'Game', 'Pixel'],
+        icon: '⛏️',
+        folder: 'projects/2d-miner-game'
+    },
+    {
+        name: 'AI Snake',
+        title: '自动贪吃蛇',
+        type: 'Animation',
+        description: 'AI 自动寻路贪吃蛇，20×20 网格自动运行。',
+        tags: ['AI', 'Canvas', 'JavaScript', 'Algorithm'],
+        icon: '🐍',
+        folder: 'projects/AI-sanke'
+    },
+    {
+        name: 'Infinite Grid',
+        title: '无限交互网格',
+        type: 'Tool',
+        description: '可无限平移缩放的交互网格画布，点击高亮线条与斜对角。',
+        tags: ['AI','Canvas', 'Interactive', 'Infinite Grid'],
+        icon: '🔲',
+        folder: 'projects/grid-painting'
+    },
+    {
+        name: 'Colorful Blur BG',
+        title: '彩色模糊背景',
+        type: 'Animation',
+        description: '基于 Canvas 的彩色模糊背景动画。',
+        tags: ['AI','Canvas', 'Animation', 'Blur'],
+        icon: '🌈',
+        folder: 'projects/colorful-blur-bg'
+    },
+    {
+        name: 'kinetic grid',
+        title: '动力网格',
+        type: 'Animation',
+        description: '一个基于物理模拟的交互式网格展示。',
+        tags: ['AI','Canvas', 'Physics', 'Interactive'],
+        icon: '⚙️',
+        folder: 'projects/kinetic-grid'
     },
     {
         name: 'Color Blind Runner',
@@ -116,49 +170,14 @@ const PROJECTS_DATA = [
         url: 'https://fun.jlands.cn'
     },
     {
-        name: 'Expanding Circle Challenge',
-        title: '膨胀圆圈挑战',
+        name: 'Multiplayer FPS Game',
+        title: '多人第一人称射击游戏',
         type: 'Game',
-        description: '一款极高难度的反应力挑战游戏。玩家需要根据中心颜色的切换快速反应按住对应的键来填充圆圈。',
-        tags: ['AI','Canvas', 'Game Loop', 'Reaction'],
-        icon: '⭕',
-        folder: 'projects/fill-ring'
-    },
-    {
-        name: '2D Miner Game',
-        title: '2D 挖矿世界',
-        type: 'Game',
-        description: '像素风 2D 挖矿游戏，挖掘方块、合成镐子、探索地下世界。',
-        tags: ['AI', 'Canvas', 'Game', 'Pixel'],
-        icon: '⛏️',
-        folder: 'projects/2d-miner-game'
-    },
-    {
-        name: 'AI Snake',
-        title: '自动贪吃蛇',
-        type: 'Game',
-        description: 'AI 自动寻路贪吃蛇，20×20 网格自动运行并记录最高分。',
-        tags: ['AI', 'Canvas', 'JavaScript', 'Algorithm'],
-        icon: '🐍',
-        folder: 'projects/AI-sanke'
-    },
-    {
-        name: 'Infinite Grid',
-        title: '无限交互网格',
-        type: 'Tool',
-        description: '可无限平移缩放的交互网格画布，点击高亮线条与斜对角。',
-        tags: ['AI','Canvas', 'Interactive', 'Infinite Grid'],
-        icon: '🔲',
-        folder: 'projects/grid-painting'
-    },
-    {
-        name: 'Colorful Blur BG',
-        title: '彩色模糊背景',
-        type: 'Animation',
-        description: '基于 Canvas 的彩色模糊背景动画。',
-        tags: ['AI','Canvas', 'Animation', 'Blur'],
-        icon: '🌈',
-        folder: 'projects/colorful-blur-bg'
+        description: '基于 Web 的多人第一人称射击游戏，支持实时对战和团队合作。',
+        tags: ['AI', 'Three.js', 'WebSocket', 'JavaScript', 'Multiplayer'],
+        icon: '🔫',
+        folder: 'multiplayer-fps-game',
+        url: 'http://sh.jlands.cn:5174/'
     }
 ];
 
