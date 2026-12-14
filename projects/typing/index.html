@@ -11,8 +11,8 @@
     <script src="./typing.js" defer></script>
 </head>
 <body class="min-h-dvh bg-[#f4f8ff] text-slate-900 antialiased">
-    <main class="mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-16 lg:py-20">
-        <header class="mb-6 flex flex-wrap items-center justify-between gap-4 sm:mb-8">
+    <main class="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-8 lg:py-10">
+        <header class="mb-5 flex flex-wrap items-center justify-between gap-4 sm:mb-6">
             <div class="flex items-center gap-3">
                 <span class="grid size-11 shrink-0 place-items-center rounded-2xl bg-blue-600 text-white">
                     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" class="size-6">
@@ -44,16 +44,25 @@
                     </div>
                 </dl>
 
-                <div class="p-5 sm:p-8">
+                <div class="p-5 sm:px-8 sm:py-6">
                     <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
                         <select id="presetSelect" aria-label="预设文本" class="min-h-10 max-w-full cursor-pointer rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium"></select>
                         <button id="editCustom" type="button" hidden class="min-h-10 cursor-pointer rounded-lg border border-slate-200 px-3 text-sm font-medium hover:bg-slate-50">编辑文本</button>
-                        <button id="restart" type="button" class="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900">
-                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="size-4">
-                                <path d="M3 12a9 9 0 1 1 2.6 6.4M3 12V6m0 6h6"/>
-                            </svg>
-                            重来
-                        </button>
+                        <div class="flex items-center gap-1">
+                            <button id="toggleKeyboard" type="button" aria-pressed="true" aria-controls="keyboardPanel" class="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 aria-pressed:bg-blue-50 aria-pressed:text-blue-700 aria-pressed:hover:bg-blue-100/80">
+                                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="size-4">
+                                    <rect x="2.5" y="5.5" width="19" height="13" rx="3"/>
+                                    <path d="M6.5 10h.01m3.66 0h.01m3.66 0h.01m3.66 0h.01M7 14h.01M10 14h7"/>
+                                </svg>
+                                键位
+                            </button>
+                            <button id="restart" type="button" class="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900">
+                                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="size-4">
+                                    <path d="M3 12a9 9 0 1 1 2.6 6.4M3 12V6m0 6h6"/>
+                                </svg>
+                                重来
+                            </button>
+                        </div>
                     </div>
 
                     <div id="fixedText" class="relative max-h-56 min-h-32 overflow-y-auto rounded-2xl border border-slate-200 bg-blue-50/70 px-4 py-5 font-mono text-xl leading-relaxed wrap-anywhere whitespace-pre-wrap text-slate-600 sm:px-5 sm:text-2xl"></div>
@@ -65,6 +74,12 @@
                     </div>
 
                     <textarea id="inputText" aria-label="练习输入" aria-describedby="fixedText" rows="2" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="在此输入" class="block min-h-20 w-full resize-y rounded-xl border border-slate-200 bg-white px-4 py-3 font-mono text-base leading-relaxed placeholder:text-slate-500 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:outline-none"></textarea>
+                </div>
+
+                <div id="keyboardPanel" class="border-t border-slate-100 px-5 py-4 sm:px-8 sm:py-5">
+                    <div class="overflow-x-auto rounded-2xl border border-blue-100 bg-[#f4f8ff]">
+                        <div id="keyboard" aria-hidden="true" class="typing-keyboard mx-auto min-w-[28rem] p-2 pb-2.5 sm:p-3 sm:pb-3.5"></div>
+                    </div>
                 </div>
             </section>
 

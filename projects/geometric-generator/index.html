@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FORME 4×4 — 几何黑白构成生成艺术工具</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 左侧工作室控制栏 -->
+    <aside class="control-panel" aria-label="图案生成控制台">
+      <header class="brand-header">
+        <div class="brand-mark" aria-hidden="true">
+          <span></span><span></span><span></span><span></span>
+        </div>
+        <div class="brand-text">
+          <p class="brand-kicker">PLANAR COMPOSITION STUDIO</p>
+          <h1>4×4 黑白几何构成</h1>
+        </div>
+      </header>
+
+      <!-- 1. 基本形选择 -->
+      <section class="control-group" aria-labelledby="label-shapes">
+        <div class="group-header">
+          <h2 id="label-shapes">01 / 基本图形选择</h2>
+          <span class="group-hint" id="shape-selection-hint">可单选或多选</span>
+        </div>
+        <div class="shape-selector" role="group" aria-label="选择参与生成的几何图形">
+          <button type="button" class="shape-chip is-active" data-shape="circle" aria-pressed="true">
+            <svg viewBox="0 0 32 32" aria-hidden="true">
+              <circle cx="16" cy="16" r="10.5" />
+            </svg>
+            <span class="chip-name">圆形</span>
+          </button>
+          <button type="button" class="shape-chip is-active" data-shape="square" aria-pressed="true">
+            <svg viewBox="0 0 32 32" aria-hidden="true">
+              <rect x="6" y="6" width="20" height="20" />
+            </svg>
+            <span class="chip-name">正方形</span>
+          </button>
+          <button type="button" class="shape-chip is-active" data-shape="triangle" aria-pressed="true">
+            <svg viewBox="0 0 32 32" aria-hidden="true">
+              <polygon points="16,5 27.5,25 4.5,25" />
+            </svg>
+            <span class="chip-name">三角形</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 2. 图形数量选择 -->
+      <section class="control-group" aria-labelledby="label-count">
+        <div class="group-header">
+          <h2 id="label-count">02 / 单格元素数量</h2>
+          <output class="value-badge" id="count-output" for="shape-count">4 个图形</output>
+        </div>
+        <div class="count-slider-row">
+          <button type="button" class="step-btn" id="btn-count-minus" aria-label="减少数量">−</button>
+          <input
+            type="range"
+            id="shape-count"
+            min="1"
+            max="9"
+            step="1"
+            value="4"
+            aria-label="单格图形数量"
+          />
+          <button type="button" class="step-btn" id="btn-count-plus" aria-label="增加数量">+</button>
+        </div>
+        <div class="quick-counts" role="group" aria-label="快速选择数量">
+          <button type="button" class="count-pill" data-count="1">1</button>
+          <button type="button" class="count-pill" data-count="2">2</button>
+          <button type="button" class="count-pill" data-count="3">3</button>
+          <button type="button" class="count-pill is-active" data-count="4">4</button>
+          <button type="button" class="count-pill" data-count="5">5</button>
+          <button type="button" class="count-pill" data-count="6">6</button>
+          <button type="button" class="count-pill" data-count="7">7</button>
+          <button type="button" class="count-pill" data-count="8">8</button>
+          <button type="button" class="count-pill" data-count="9">9</button>
+        </div>
+      </section>
+
+      <!-- 3. 黑白交错与骨格风格 -->
+      <section class="control-group" aria-labelledby="label-grid-mode">
+        <div class="group-header">
+          <h2 id="label-grid-mode">03 / 黑白交错方式</h2>
+          <span class="group-hint">正负形图底反转</span>
+        </div>
+        <div class="segmented-control" role="radiogroup" aria-label="底色黑白交错模式">
+          <button type="button" class="seg-btn is-active" data-ground="checker" role="radio" aria-checked="true">
+            棋盘交错
+          </button>
+          <button type="button" class="seg-btn" data-ground="checker-inv" role="radio" aria-checked="false">
+            反相棋盘
+          </button>
+          <button type="button" class="seg-btn" data-ground="stripe" role="radio" aria-checked="false">
+            行列交错
+          </button>
+        </div>
+        <div class="toggle-row">
+          <label class="switch-label" for="toggle-grid-lines">
+            <span>显示骨格分割细线</span>
+            <input type="checkbox" id="toggle-grid-lines" checked />
+            <span class="switch-track" aria-hidden="true"></span>
+          </label>
+          <label class="switch-label" for="toggle-cell-index">
+            <span>显示 01–16 格序角标</span>
+            <input type="checkbox" id="toggle-cell-index" checked />
+            <span class="switch-track" aria-hidden="true"></span>
+          </label>
+        </div>
+      </section>
+
+      <!-- 4. 核心生成动作：每次生成一个 + 随机生成 -->
+      <section class="action-section" aria-label="生成操作">
+        <div class="cursor-status">
+          <div class="cursor-indicator">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            <span>当前目标格：<strong id="active-slot-label">第 01 / 16 格</strong></span>
+          </div>
+          <span class="filled-counter" id="filled-counter">已生成 0 / 16</span>
+        </div>
+
+        <!-- 主按钮：按当前设定每次生成一个 -->
+        <button type="button" class="btn-primary" id="btn-generate-one">
+          <span class="btn-main-text">生成一个图案</span>
+          <span class="btn-sub-text" id="btn-generate-sub">按所选图形与数量 · 填入第 01 格</span>
+        </button>
+
+        <!-- 随机生成功能组 -->
+        <div class="random-actions">
+          <button type="button" class="btn-secondary" id="btn-random-one" title="随机挑选图形组合与数量，生成当前 1 格">
+            <svg class="btn-icon" viewBox="0 0 20 20" aria-hidden="true">
+              <rect x="2.5" y="2.5" width="15" height="15" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6" />
+              <circle cx="6.8" cy="6.8" r="1.4" fill="currentColor" />
+              <circle cx="10" cy="10" r="1.4" fill="currentColor" />
+              <circle cx="13.2" cy="13.2" r="1.4" fill="currentColor" />
+            </svg>
+            <span>随机生成一个</span>
+          </button>
+          <button type="button" class="btn-secondary btn-accent" id="btn-random-all" title="一键随机生成完整的 4×4 共 16 个图案">
+            <svg class="btn-icon" viewBox="0 0 20 20" aria-hidden="true">
+              <rect x="2" y="2" width="7" height="7" fill="currentColor" />
+              <rect x="11" y="2" width="7" height="7" fill="none" stroke="currentColor" stroke-width="1.6" />
+              <rect x="2" y="11" width="7" height="7" fill="none" stroke="currentColor" stroke-width="1.6" />
+              <rect x="11" y="11" width="7" height="7" fill="currentColor" />
+            </svg>
+            <span>随机生成 16 格</span>
+          </button>
+        </div>
+
+        <!-- 辅助工具栏 -->
+        <div class="utility-actions">
+          <button type="button" class="btn-ghost" id="btn-clear-grid">清空画布</button>
+          <button type="button" class="btn-ghost" id="btn-export-svg">导出 SVG</button>
+          <button type="button" class="btn-ghost" id="btn-export-png">导出高清 PNG</button>
+        </div>
+      </section>
+    </aside>
+
+    <!-- 右侧主艺术画布区 -->
+    <main class="stage-area">
+      <div class="stage-topbar">
+        <div class="artwork-meta">
+          <span class="meta-tag">4 × 4 MATRIX</span>
+          <span class="meta-divider">/</span>
+          <span class="meta-detail" id="last-action-info">点击「生成一个图案」逐格创作，或点击任意格指定位置</span>
+        </div>
+        <div class="shortcut-hints" aria-hidden="true">
+          <span><kbd>Space</kbd> 生成一个</span>
+          <span><kbd>R</kbd> 随机一个</span>
+          <span><kbd>A</kbd> 随机16格</span>
+        </div>
+      </div>
+
+      <!-- 4×4 艺术画布外框 -->
+      <div class="poster-frame">
+        <div
+          class="matrix-grid"
+          id="matrix-grid"
+          role="grid"
+          aria-label="4乘4黑白几何构成网格，共16格"
+        >
+          <!-- 由 app.js 动态渲染 16 个可交互图案格 -->
+        </div>
+
+        <footer class="poster-caption">
+          <span>GEOMETRIC COMPOSITION — 4×4 (16 UNITS)</span>
+          <span id="poster-spec-text">● ■ ▲ · POSITIVE / NEGATIVE INTERLOCK</span>
+        </footer>
+      </div>
+
+      <!-- 当前格详情微提示栏 -->
+      <div class="cell-inspector" id="cell-inspector">
+        <span class="inspector-cell-id" id="inspector-id">CELL 01</span>
+        <span class="inspector-desc" id="inspector-desc">准备就绪</span>
+        <div class="inspector-actions">
+          <button type="button" class="mini-btn" id="btn-regen-selected">重绘此格</button>
+          <button type="button" class="mini-btn" id="btn-lock-selected" aria-pressed="false">锁定此格</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="generator.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

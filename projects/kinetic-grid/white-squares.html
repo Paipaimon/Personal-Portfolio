@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>&#8203;</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #080808;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: crosshair;
+      touch-action: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('c');
+      const ctx = canvas.getContext('2d', { alpha: false });
+
+      const HALF_PI = Math.PI * 0.5;
+      const QUARTER_PI = Math.PI * 0.25;
+      const STEP = 14;
+      const BASE_SIZE = 7.2;
+      const HALF_BASE = BASE_SIZE * 0.5;
+      const RADIUS = 160;
+      const RADIUS_SQ = RADIUS * RADIUS;
+
+      let width = 0;
+      let height = 0;
+      let dpr = 1;
+      let cols = 0;
+      let rows = 0;
+      let count = 0;
+
+      let homeX, homeY;
+      let ox, oy, vx, vy;
+      let baseAngle, angle, angVel;
+      let scale, scaleVel, energy, spinSign;
+      const waves = [];
+
+      const pointer = {
+        x: -9999,
+        y: -9999,
+        tx: -9999,
+        ty: -9999,
+        vx: 0,
+        vy: 0,
+        active: false,
+        presence: 0
+      };
+
+      function initGrid() {
+        width = Math.max(1, window.innerWidth);
+        height = Math.max(1, window.innerHeight);
+        dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        cols = Math.max(1, Math.floor((width - 10) / STEP));
+        rows = Math.max(1, Math.floor((height - 10) / STEP));
+        count = cols * rows;
+
+        const originX = (width - (cols - 1) * STEP) * 0.5;
+        const originY = (height - (rows - 1) * STEP) * 0.5;
+
+        homeX = new Float32Array(count);
+        homeY = new Float32Array(count);
+        ox = new Float32Array(count);
+        oy = new Float32Array(count);
+        vx = new Float32Array(count);
+        vy = new Float32Array(count);
+        baseAngle = new Float32Array(count);
+        angle = new Float32Array(count);
+        angVel = new Float32Array(count);
+        scale = new Float32Array(count);
+        scaleVel = new Float32Array(count);
+        energy = new Float32Array(count);
+        spinSign = new Float32Array(count);
+
+        let idx = 0;
+        for (let r = 0; r < rows; r++) {
+          const y = originY + r * STEP;
+          for (let c = 0; c < cols; c++) {
+            homeX[idx] = originX + c * STEP;
+            homeY[idx] = y;
+            scale[idx] = 1;
+            spinSign[idx] = ((r + c) & 1) === 0 ? 1 : -1;
+            idx++;
+          }
+        }
+      }
+
+      function onPointerMove(e) {
+        const nx = e.clientX;
+        const ny = e.clientY;
+        if (!pointer.active) {
+          pointer.x = nx;
+          pointer.y = ny;
+        }
+        pointer.tx = nx;
+        pointer.ty = ny;
+        pointer.active = true;
+      }
+
+      function onPointerLeave() {
+        pointer.active = false;
+      }
+
+      function onPointerDown(e) {
+        const wx = e.clientX;
+        const wy = e.clientY;
+        pointer.tx = wx;
+        pointer.ty = wy;
+        pointer.x = wx;
+        pointer.y = wy;
+        pointer.active = true;
+
+        const maxR = Math.hypot(
+          Math.max(wx, width - wx),
+          Math.max(wy, height - wy)
+        ) + 40;
+        waves.push({ x: wx, y: wy, prevR: 0, currR: 0, maxR });
+      }
+
+      window.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointerdown', onPointerDown);
+      document.addEventListener('mouseleave', onPointerLeave);
+      window.addEventListener('blur', onPointerLeave);
+      window.addEventListener('resize', initGrid);
+
+      initGrid();
+
+      let lastTime = performance.now();
+
+      function frame(now) {
+        const dt = Math.min((now - lastTime) / 16.6667, 2.4);
+        lastTime = now;
+
+        const prevX = pointer.x;
+        const prevY = pointer.y;
+        const lerp = 1 - Math.pow(0.6, dt);
+        if (pointer.active) {
+          pointer.x += (pointer.tx - pointer.x) * lerp;
+          pointer.y += (pointer.ty - pointer.y) * lerp;
+          pointer.presence += (1 - pointer.presence) * (1 - Math.pow(0.82, dt));
+        } else {
+          pointer.presence *= Math.pow(0.88, dt);
+        }
+
+        const instVx = (pointer.x - prevX) / Math.max(dt, 0.25);
+        const instVy = (pointer.y - prevY) / Math.max(dt, 0.25);
+        pointer.vx = pointer.vx * Math.pow(0.75, dt) + instVx * 0.35;
+        pointer.vy = pointer.vy * Math.pow(0.75, dt) + instVy * 0.35;
+
+        for (let w = waves.length - 1; w >= 0; w--) {
+          const wave = waves[w];
+          wave.prevR = wave.currR;
+          wave.currR += 10.2 * dt;
+          if (wave.currR - 24 > wave.maxR) {
+            waves.splice(w, 1);
+          }
+        }
+
+        const mx = pointer.x;
+        const my = pointer.y;
+        const pvx = pointer.vx;
+        const pvy = pointer.vy;
+        const pres = pointer.presence;
+        const hasWaves = waves.length > 0;
+
+        const posDamp = Math.pow(0.77, dt);
+        const angDamp = Math.pow(0.78, dt);
+        const scaleDamp = Math.pow(0.76, dt);
+        const eDecay = Math.pow(0.88, dt);
+
+        ctx.fillStyle = '#080808';
+        ctx.fillRect(0, 0, width, height);
+
+        ctx.fillStyle = 'rgb(214,214,214)';
+        const activeIndices = [];
+
+        for (let i = 0; i < count; i++) {
+          const hx = homeX[i];
+          const hy = homeY[i];
+
+          if (hasWaves) {
+            for (let w = 0; w < waves.length; w++) {
+              const wave = waves[w];
+              const wdx = hx - wave.x;
+              const wdy = hy - wave.y;
+              const wd = Math.hypot(wdx, wdy);
+              if (wd > wave.prevR && wd <= wave.currR) {
+                baseAngle[i] += spinSign[i] * HALF_PI;
+                scaleVel[i] += 0.16;
+                if (wd > 0.5) {
+                  const invWd = 1 / wd;
+                  vx[i] += wdx * invWd * 3.0;
+                  vy[i] += wdy * invWd * 3.0;
+                }
+                if (energy[i] < 0.95) energy[i] = 0.95;
+              }
+            }
+          }
+
+          let targetOx = 0;
+          let targetOy = 0;
+          let targetAngle = baseAngle[i];
+          let targetScale = 1;
+          let localBoost = 0;
+
+          if (pres > 0.004) {
+            const dx = hx - mx;
+            const dy = hy - my;
+            const dSq = dx * dx + dy * dy;
+            if (dSq < RADIUS_SQ) {
+              const d = Math.sqrt(dSq);
+              const s = 1 - d / RADIUS;
+              const s2 = s * s;
+              const ease = s2 * (3 - 2 * s) * pres;
+              localBoost = ease;
+
+              const deltaScale = (2.25 * s2 * (1 - s) - 0.58 * s2 * s) * pres;
+              targetScale = 1 + deltaScale;
+
+              const swirl = (dx * pvy - dy * pvx) * 0.0018;
+              const clampedSwirl = Math.max(-0.45, Math.min(0.45, swirl));
+              targetAngle = baseAngle[i] + ease * QUARTER_PI * spinSign[i] + clampedSwirl * ease;
+
+              if (d > 0.5) {
+                const invD = 1 / d;
+                const push = ease * 10.5;
+                targetOx = dx * invD * push + Math.max(-15, Math.min(15, pvx * 0.28)) * ease;
+                targetOy = dy * invD * push + Math.max(-15, Math.min(15, pvy * 0.28)) * ease;
+              }
+            }
+          }
+
+          vx[i] = (vx[i] + (targetOx - ox[i]) * 0.19 * dt) * posDamp;
+          vy[i] = (vy[i] + (targetOy - oy[i]) * 0.19 * dt) * posDamp;
+          ox[i] += vx[i] * dt;
+          oy[i] += vy[i] * dt;
+
+          const aDiff = targetAngle - angle[i];
+          angVel[i] = (angVel[i] + aDiff * 0.18 * dt) * angDamp;
+          angle[i] += angVel[i] * dt;
+
+          const sDiff = targetScale - scale[i];
+          scaleVel[i] = (scaleVel[i] + sDiff * 0.2 * dt) * scaleDamp;
+          scale[i] += scaleVel[i] * dt;
+
+          const e = Math.max(localBoost, energy[i] * eDecay);
+          energy[i] = e;
+
+          if (
+            e < 0.01 &&
+            Math.abs(aDiff) < 0.008 &&
+            Math.abs(sDiff) < 0.008 &&
+            Math.abs(ox[i]) < 0.06 &&
+            Math.abs(oy[i]) < 0.06
+          ) {
+            ctx.fillRect(hx - HALF_BASE, hy - HALF_BASE, BASE_SIZE, BASE_SIZE);
+          } else {
+            activeIndices.push(i);
+          }
+        }
+
+        for (let k = 0; k < activeIndices.length; k++) {
+          const i = activeIndices[k];
+          const cx = homeX[i] + ox[i];
+          const cy = homeY[i] + oy[i];
+          const half = Math.max(0.6, HALF_BASE * scale[i]);
+          const a = angle[i];
+          const c = Math.cos(a) * half;
+          const s = Math.sin(a) * half;
+          const e = Math.min(1, energy[i]);
+          const lum = Math.round(214 + 41 * e);
+
+          ctx.fillStyle = `rgb(${lum},${lum},${lum})`;
+          ctx.beginPath();
+          ctx.moveTo(cx - c + s, cy - s - c);
+          ctx.lineTo(cx + c + s, cy + s - c);
+          ctx.lineTo(cx + c - s, cy + s + c);
+          ctx.lineTo(cx - c - s, cy - s + c);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        requestAnimationFrame(frame);
+      }
+
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>

@@ -15,6 +15,91 @@ const status = byId('status');
 const history = byId('historyList');
 const emptyHistory = byId('emptyHistory');
 const clearData = byId('clearData');
+const toggleKeyboard = byId('toggleKeyboard');
+const keyboardPanel = byId('keyboardPanel');
+const keyboard = byId('keyboard');
+
+const KEYBOARD_ROWS = [
+    {
+        offset: 0,
+        keys: [
+            { code: 'Backquote', base: '`', shift: '~' },
+            { code: 'Digit1', base: '1', shift: '!' },
+            { code: 'Digit2', base: '2', shift: '@' },
+            { code: 'Digit3', base: '3', shift: '#' },
+            { code: 'Digit4', base: '4', shift: '$' },
+            { code: 'Digit5', base: '5', shift: '%' },
+            { code: 'Digit6', base: '6', shift: '^' },
+            { code: 'Digit7', base: '7', shift: '&' },
+            { code: 'Digit8', base: '8', shift: '*' },
+            { code: 'Digit9', base: '9', shift: '(' },
+            { code: 'Digit0', base: '0', shift: ')' },
+            { code: 'Minus', base: '-', shift: '_' },
+            { code: 'Equal', base: '=', shift: '+' }
+        ]
+    },
+    {
+        offset: 6,
+        keys: [
+            { code: 'KeyQ', label: 'Q', base: 'q' },
+            { code: 'KeyW', label: 'W', base: 'w' },
+            { code: 'KeyE', label: 'E', base: 'e' },
+            { code: 'KeyR', label: 'R', base: 'r' },
+            { code: 'KeyT', label: 'T', base: 't' },
+            { code: 'KeyY', label: 'Y', base: 'y' },
+            { code: 'KeyU', label: 'U', base: 'u' },
+            { code: 'KeyI', label: 'I', base: 'i' },
+            { code: 'KeyO', label: 'O', base: 'o' },
+            { code: 'KeyP', label: 'P', base: 'p' },
+            { code: 'BracketLeft', base: '[', shift: '{' },
+            { code: 'BracketRight', base: ']', shift: '}' },
+            { code: 'Backslash', base: '\\', shift: '|' }
+        ]
+    },
+    {
+        offset: 7,
+        keys: [
+            { code: 'KeyA', label: 'A', base: 'a' },
+            { code: 'KeyS', label: 'S', base: 's' },
+            { code: 'KeyD', label: 'D', base: 'd' },
+            { code: 'KeyF', label: 'F', base: 'f', home: true },
+            { code: 'KeyG', label: 'G', base: 'g' },
+            { code: 'KeyH', label: 'H', base: 'h' },
+            { code: 'KeyJ', label: 'J', base: 'j', home: true },
+            { code: 'KeyK', label: 'K', base: 'k' },
+            { code: 'KeyL', label: 'L', base: 'l' },
+            { code: 'Semicolon', base: ';', shift: ':' },
+            { code: 'Quote', base: "'", shift: '"' }
+        ]
+    },
+    {
+        offset: 9,
+        keys: [
+            { code: 'KeyZ', label: 'Z', base: 'z' },
+            { code: 'KeyX', label: 'X', base: 'x' },
+            { code: 'KeyC', label: 'C', base: 'c' },
+            { code: 'KeyV', label: 'V', base: 'v' },
+            { code: 'KeyB', label: 'B', base: 'b' },
+            { code: 'KeyN', label: 'N', base: 'n' },
+            { code: 'KeyM', label: 'M', base: 'm' },
+            { code: 'Comma', base: ',', shift: '<' },
+            { code: 'Period', base: '.', shift: '>' },
+            { code: 'Slash', base: '/', shift: '?' }
+        ]
+    },
+    {
+        offset: 15,
+        keys: [
+            { code: 'Space', label: '空格', base: ' ', span: 25, space: true }
+        ]
+    }
+];
+
+const keyElements = new Map();
+const charToKey = new Map();
+const pressedKeys = new Map();
+const releaseTimers = new Map();
+const ERROR_FLASH_MS = 140;
 
 const normalizeText = (text) => text.replace(/\r\n?/g, '\n').replace(/[\t\u00a0]/g, ' ').trim();
 const presets = typingPresets.map(({ label, text }) => ({ label, text: normalizeText(text) }))
@@ -39,6 +124,108 @@ let startedAt = null;
 let interval;
 let composing = false;
 let historyId = 0;
+let targetChar = null;
+let targetKeyElement = null;
+
+function buildKeyboard() {
+    const fragment = document.createDocumentFragment();
+    KEYBOARD_ROWS.forEach((row, rowIndex) => {
+        let column = row.offset + 1;
+        row.keys.forEach((key) => {
+            const span = key.span ?? 4;
+            const element = document.createElement('kbd');
+            element.className = 'typing-key';
+            element.style.gridRow = String(rowIndex + 1);
+            element.style.gridColumn = `${column} / span ${span}`;
+            if (key.home) element.dataset.home = 'true';
+            if (key.space) element.dataset.space = 'true';
+
+            if (key.shift) {
+                const shiftLegend = document.createElement('span');
+                shiftLegend.className = 'typing-key-shift';
+                shiftLegend.textContent = key.shift;
+                element.append(shiftLegend);
+            }
+            const baseLegend = document.createElement('span');
+            baseLegend.className = 'typing-key-base';
+            baseLegend.textContent = key.label ?? key.base;
+            element.append(baseLegend);
+
+            keyElements.set(key.code, element);
+            charToKey.set(key.base, { element, part: 'base' });
+            if (key.shift) charToKey.set(key.shift, { element, part: 'shift' });
+
+            fragment.append(element);
+            column += span;
+        });
+    });
+    keyboard.replaceChildren(fragment);
+}
+
+function updateKeyboardTarget(character) {
+    targetChar = character;
+    if (targetKeyElement) {
+        delete targetKeyElement.dataset.target;
+        targetKeyElement = null;
+    }
+    const match = character ? charToKey.get(character) : null;
+    if (match) {
+        targetKeyElement = match.element;
+        targetKeyElement.dataset.target = match.part;
+    }
+}
+
+function cancelReleaseTimer(element) {
+    const timerId = releaseTimers.get(element);
+    if (timerId !== undefined) {
+        clearTimeout(timerId);
+        releaseTimers.delete(element);
+    }
+}
+
+function isElementHeld(element) {
+    for (const entry of pressedKeys.values()) {
+        if (entry.element === element) return true;
+    }
+    return false;
+}
+
+function releaseKeyElement(element, pressedAt) {
+    if (isElementHeld(element)) return;
+    cancelReleaseTimer(element);
+    if (element.dataset.pressed === 'error') {
+        const remaining = ERROR_FLASH_MS - (performance.now() - pressedAt);
+        if (remaining > 0) {
+            releaseTimers.set(element, setTimeout(() => {
+                releaseTimers.delete(element);
+                if (!isElementHeld(element)) delete element.dataset.pressed;
+            }, remaining));
+            return;
+        }
+    }
+    delete element.dataset.pressed;
+}
+
+function clearPressedKeys() {
+    delete keyboard.dataset.shift;
+    releaseTimers.forEach((timerId) => clearTimeout(timerId));
+    releaseTimers.clear();
+    pressedKeys.clear();
+    keyElements.forEach((element) => {
+        delete element.dataset.pressed;
+    });
+}
+
+function resolveKeyElement(event) {
+    const byCode = keyElements.get(event.code);
+    if (byCode) return byCode;
+    if (event.key && event.key.length === 1) {
+        return charToKey.get(comparable(event.key))?.element ?? null;
+    }
+    return null;
+}
+
+buildKeyboard();
 
 function resetTimer() {
     clearInterval(interval);
@@ -117,6 +304,7 @@ function updateProgress(typed) {
 
     progress.value = typed.length;
     count.textContent = `${typed.length} / ${expected.length}`;
+    updateKeyboardTarget(typed.length < expected.length ? expected[typed.length] : null);
 }
 
 function addFailurePreview(row, button, value) {
@@ -242,6 +430,7 @@ presetMode.addEventListener('click', () => {
 presetSelect.addEventListener('change', () => loadExercise('preset'));
 
 function openEditor() {
+    clearPressedKeys();
     customText.value = custom;
     customText.setCustomValidity('');
     customDialog.showModal();
@@ -266,6 +455,46 @@ byId('customForm').addEventListener('submit', (event) => {
     customDialog.close();
     loadExercise('custom');
     input.focus();
+});
+
+toggleKeyboard.addEventListener('click', () => {
+    const show = keyboardPanel.hidden;
+    keyboardPanel.hidden = !show;
+    toggleKeyboard.setAttribute('aria-pressed', String(show));
+    if (!show) clearPressedKeys();
+});
+
+window.addEventListener('keydown', (event) => {
+    if (customDialog.open) return;
+    if (event.key === 'Shift' || event.shiftKey) keyboard.dataset.shift = 'true';
+    else delete keyboard.dataset.shift;
+    if (event.key === 'Shift' || event.ctrlKey || event.metaKey || event.altKey || keyboardPanel.hidden) return;
+
+    const element = resolveKeyElement(event);
+    if (!element) return;
+
+    cancelReleaseTimer(element);
+    let state = 'active';
+    if (document.activeElement === input && !composing && !event.isComposing
+        && event.key && event.key.length === 1 && targetChar !== null) {
+        state = comparable(event.key) === targetChar ? 'correct' : 'error';
+    }
+    element.dataset.pressed = state;
+    pressedKeys.set(event.code || event.key, { element, pressedAt: performance.now() });
+});
+
+window.addEventListener('keyup', (event) => {
+    if (event.key === 'Shift' || !event.shiftKey) delete keyboard.dataset.shift;
+    const token = event.code || event.key;
+    const entry = pressedKeys.get(token);
+    if (!entry) return;
+    pressedKeys.delete(token);
+    releaseKeyElement(entry.element, entry.pressedAt);
+});
+
+window.addEventListener('blur', clearPressedKeys);
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden) clearPressedKeys();
 });
 
 loadExercise('preset');

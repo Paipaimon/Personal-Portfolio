@@ -6,7 +6,7 @@
 
 ## 主要特性
 
-- **作品集首页**：按工具、游戏和动画筛选卡片，支持随机进入一个项目，自动统计项目和标签数量
+- **作品集首页**：按工具、游戏和动画筛选卡片，支持随机进入一个项目，自动统计项目总数、标签与分类数量
 - **主题系统**：支持浅色、深色、粉色、蓝色四套主题，快捷键 `1`–`4` 切换，主题偏好保存在本地
 - **Canvas 背景**：主页嵌入可拖动的无限网格 Canvas，与主题联动，探索模式支持滚轮和双指缩放
 - **四象限画布**：左上是个人信息，右上是自动俄罗斯方块，左下是 12×12 种子寻路贪吃蛇，右下是随机主题方块背景。资料和游戏跟随网格移动，首页标题和项目卡片保持页面布局
@@ -23,18 +23,21 @@
 | PinkBang 特效 | Animation | [projects/PinkBang/](projects/PinkBang/) | CSS 动画与粒子特效 |
 | 计数器应用 | Game | [projects/counter/](projects/counter/) | 数字小球数量判断游戏，连接外部 API |
 | CPS 测试器 | Tool | [projects/cps/](projects/cps/) | 点击速度（CPS）测试与统计 |
-| 打字练习 | Tool | [projects/typing/](projects/typing/) | 在线练习打字速度和准确率 |
+| 打字练习 | Tool | [projects/typing/](projects/typing/) | 在线打字练习工具，支持预设与自定义文本模式、可视化键位提示、计时与最快记录统计 |
 | 错误选择 | Game | [projects/error-choice/](projects/error-choice/) | 交互式选择后果演示 |
 | 收藏夹样式 | Tool | [projects/favorites-style/](projects/favorites-style/) | 浏览器书签美化样式工具，支持文件上传与查看 |
 | 圆周率记忆游戏 | Game | [projects/pi-memory/](projects/pi-memory/) | 圆周率背诵练习 |
-| Color Blind Runner | Game | [game.jlands.cn](https://game.jlands.cn) | 基于颜色可见性规则的多人在线生存游戏 |
-| 双色争夺战 | Game | [game2.jlands.cn](https://game2.jlands.cn) | 在线双人颜色翻转对战 |
-| 装甲前线 | Game | [fun.jlands.cn](https://fun.jlands.cn) | 多人合作坦克游戏 |
 | 膨胀圆圈挑战 | Game | [projects/fill-ring/](projects/fill-ring/) | 高难度反应力 Canvas 游戏 |
-| 2D 挖矿世界 | Game | [projects/2d-miner-game/](projects/2d-miner-game/) | 像素风 2D 挖矿游戏，挖掘方块、合成镐子、探索地下世界 |
-| 自动贪吃蛇 | Game | [projects/AI-sanke/](projects/AI-sanke/) | AI 自动寻路贪吃蛇，20×20 网格自动运行并记录最高分 |
+| 2D 挖矿世界 | Game | [projects/2d-miner-game/](projects/2d-miner-game/) | 像素风 2D 挖矿游戏，支持挖掘建造、合成镐子、自动存档与触屏操作 |
+| 自动贪吃蛇 | Animation | [projects/AI-sanke/](projects/AI-sanke/) | 20×20 网格每日种子全局最优满屏推演，支持倍速回放、图层切换与黑白主题 |
 | 无限交互网格 | Tool | [projects/grid-painting/](projects/grid-painting/) | 可无限平移缩放的交互网格画布，点击高亮线条与斜对角 |
 | 彩色模糊背景 | Animation | [projects/colorful-blur-bg/](projects/colorful-blur-bg/) | 基于 Canvas 的彩色模糊背景动画 |
+| 动力网格 | Animation | [projects/kinetic-grid/](projects/kinetic-grid/) | 基于物理模拟的交互式网格展示，响应指针移动与波纹扰动 |
+| 几何艺术生成器 | Tool | [projects/geometric-generator/](projects/geometric-generator/) | 基于 4×4 网格的黑白几何构成生成艺术工具，支持逐格/随机生成、锁定与 SVG/PNG 导出 |
+| Color Blind Runner | Game | [game.jlands.cn](https://game.jlands.cn) | 基于颜色可见性规则的多人在线生存游戏 |
+| 双色争夺战 | Game | [game2.jlands.cn](https://game2.jlands.cn) | 在线双人颜色翻转对战 |
+| 装甲前线 | Game | [fun.jlands.cn](https://fun.jlands.cn) | 多人合作坦克游戏，支持四款战车、随机关卡与移动端 |
+| 多人第一人称射击游戏 | Game | [sh.jlands.cn:5174](http://sh.jlands.cn:5174/) | 基于 Three.js 与 WebSocket 的多人第一人称射击游戏，支持实时对战与团队合作 |
 
 ### 项目分类
 
@@ -48,8 +51,8 @@
 
 | 类别 | 说明 |
 |------|------|
-| 前端核心 | HTML5、CSS3（Flexbox / Grid、CSS 自定义属性）、ES6+ Vanilla JavaScript |
-| 框架 | Vue.js 2.x（仅 ABC 项目使用压缩版 vue.min.js） |
+| 前端核心 | HTML5、CSS3（Flexbox / Grid、CSS 自定义属性）、ES6+ Vanilla JavaScript、Web Worker |
+| 框架 / 样式 | Vue.js 2.x（仅 ABC 项目使用本地 `vue.min.js`）、Tailwind CSS（打字练习使用预编译本地 `styles.css`，错误选择使用 CDN） |
 | Canvas | HTML5 Canvas API（背景网格、游戏渲染） |
 | 音频 | HTML5 Audio API（`.ogg` 格式音效） |
 | 存储 | LocalStorage（主题偏好、游戏数据持久化） |
@@ -59,18 +62,20 @@
 ### 架构设计
 
 - **模块化 JavaScript**：采用控制器模式，核心模块包括：
-  - `ThemeManager`：主题管理与持久化
-  - `CanvasBackgroundController`：Canvas 网格背景控制
-  - `ProjectDisplayController`：项目卡片、分类筛选和随机跳转
-  - `HomepageController`：主页统一初始化
+  - `ThemeManager` / `ThemeSystemController` / `HomepageThemeAdapter`：主题管理、持久化与主页/画布联动
+  - `CanvasBackgroundController`：四象限 Canvas 网格背景、镜头导航与交互控制
+  - `CanvasGames` / `canvas-snake-worker.js`：画布内自动贪吃蛇（含后台 Worker 推演）与自动俄罗斯方块
+  - `CanvasProfile` / `profile-config.js`：个人资料配置与画布内个人信息面板渲染
+  - `ProjectDisplayController`：项目卡片、分类筛选、统计与随机跳转
+  - `HomepageController`：主页统一初始化与快捷键管理
 - **主题系统**：基于 CSS 自定义属性（CSS Variables）切换站点与画布配色
 - **响应式设计**：使用媒体查询和相对单位，适配多种屏幕尺寸
 
 ### 外部依赖
 
-- ABC 缩写查询：`https://lab.magiconch.com/nbnhhsh/`
+- ABC 缩写查询：`https://lab.magiconch.com/nbnhhsh/`（脚本 `nbnhhsh.user.js`）
 - Counter 游戏后端：`https://api.jlands.cn/counter/`
-- 2D 挖矿世界界面：`https://cdn.tailwindcss.com`（Tailwind CSS CDN）
+- 错误选择界面：`https://cdn.tailwindcss.com`（Tailwind CSS CDN）
 
 ## 快速开始
 
@@ -97,8 +102,6 @@
 贪吃蛇从开局计算当前食物的最短路径，并模拟吃到后的脱困能力；根据蛇身和食物动态重排安全路线，不沿固定环路刷分。Worker 后台试算 8 条完整获胜候选，选择总步数最少的一条播放；这里的最少步数是候选之间的比较，不代表整局全局最优的数学证明。每次打开页面或完成一局都会生成新随机种子，种子和计算结果只在控制台输出，棋盘底部没有种子控件或状态文字。
 
 控制台可执行 `canvasSnakeDebug.newSeed()` 生成新种子，执行 `canvasSnakeDebug.restart('某个种子')` 复现路线，读取 `canvasSnakeDebug.seed` 查看当前种子。贪吃蛇标题下显示尺寸和当前得分，棋盘下方「重置」每次生成新种子并重新计算路线。Worker 不可用时降级为实时安全寻路。俄罗斯方块的「重置」会清空棋盘、分数和消行数，保持自动落子、消行及重开。
-
-运行 `node --test tests/canvas-games.test.cjs tests/canvas-world.test.cjs tests/canvas-profile.test.cjs` 检查游戏逻辑、画布坐标和个人资料。本机安装 Edge 后可运行 `node tests/canvas-browser.test.cjs`，检查项目分类、随机跳转、探索菜单层级、画布交互和主题，并生成截图。其他 Chromium 路径可通过 `EDGE_PATH` 指定。
 
 ### 本地运行
 
@@ -152,36 +155,56 @@ php -S localhost:8000
 Personal-Portfolio/
 ├── index.html                          # 作品集主页入口
 ├── canvas.html                         # Canvas 无限网格独立演示页
+├── DEPLOYMENT.md                       # 云服务器（Nginx）部署说明
 ├── assets/                             # 站点资源
+│   ├── canvas-world.css                # 四象限画布与面板样式
+│   ├── profile.jpg                     # 个人信息头像
 │   ├── favicon.svg                     # 站点图标
 │   ├── favicon.png
 │   └── apple-touch-icon.png
 ├── js/                                 # 核心 JavaScript 模块
-│   ├── theme-config.js                 # 主题配置定义
-│   ├── theme-config-2.js               # 备用主题配置（待开发）
-│   ├── theme-config-3.js               # 备用主题配置（待开发）
+│   ├── theme-config.js                 # 主题配置定义（light / dark / pink / blue）
+│   ├── theme-config-2.js               # 备用主题配置
 │   ├── theme-manager.js                # 主题管理与持久化逻辑
 │   ├── theme-system-controller.js      # 主题系统控制器
-│   ├── canvas-background-controller.js # Canvas 背景交互控制
 │   ├── homepage-theme-adapter.js       # 主页主题适配器
+│   ├── canvas-background-controller.js # 四象限 Canvas 背景交互控制
+│   ├── canvas-games.js                 # 画布自动贪吃蛇与俄罗斯方块逻辑
+│   ├── canvas-snake-worker.js          # 贪吃蛇候选路径后台计算 Worker
+│   ├── profile-config.js               # 个人信息静态配置
+│   ├── canvas-profile.js               # 画布内个人信息面板渲染与交互
 │   ├── projects-data.js                # 子项目元数据配置
-│   ├── project-display-controller.js   # 项目卡片、分类和随机跳转
+│   ├── project-display-controller.js   # 项目卡片、分类筛选和随机跳转
 │   ├── homepage-controller.js          # 主页总控制器（初始化入口）
 │   └── site-meta.js                    # 站点元信息
-├── projects/                           # 子项目目录
+├── projects/                           # 站内子项目目录
+│   ├── 2d-miner-game/                  # 像素风 2D 挖矿世界
+│   │   ├── index.html
+│   │   ├── style.css
+│   │   └── game.js
 │   ├── ABC/                            # 缩写查询工具
 │   │   ├── index.html
 │   │   └── js/
 │   │       ├── script.js
 │   │       └── vue.min.js
-│   ├── ClickHere/                      # 点击游戏
+│   ├── AI-sanke/                       # 20×20 自动贪吃蛇最优满屏推演
+│   │   ├── index.html
+│   │   ├── app.js
+│   │   ├── solver.js
+│   │   ├── styles.css
+│   │   └── serve.ps1
+│   ├── ClickHere/                      # 点击反应游戏
 │   │   ├── index.html
 │   │   └── audio/
+│   ├── colorful-blur-bg/               # 彩色模糊背景动画
+│   │   └── index.html
 │   ├── counter/                        # 计数器游戏
 │   │   ├── index.html
 │   │   └── script.js
 │   ├── cps/                            # CPS 测试器
-│   ├── error-choice/                   # 选择游戏
+│   │   └── index.html
+│   ├── error-choice/                   # 错误选择交互游戏
+│   │   └── index.html
 │   ├── favorites-style/                # 书签样式工具
 │   │   ├── index.html                  # 上传界面
 │   │   ├── viewer.html                 # 查看器界面
@@ -191,38 +214,54 @@ Personal-Portfolio/
 │   │       ├── favorites-storage.js    # 存储管理
 │   │       ├── favorites-upload.js     # 文件上传
 │   │       └── favorites-viewer.js     # 查看器逻辑
-│   ├── 2d-miner-game/                  # 像素风 2D 挖矿游戏（单文件实现）
+│   ├── fill-ring/                      # 膨胀圆圈挑战
 │   │   └── index.html
-│   ├── AI-sanke/                        # AI 自动贪吃蛇（单文件实现）
+│   ├── geometric-generator/            # 4×4 黑白几何艺术生成器
+│   │   ├── index.html
+│   │   ├── app.js
+│   │   ├── generator.js
+│   │   └── styles.css
+│   ├── grid-painting/                  # 无限交互网格画布
 │   │   └── index.html
-│   ├── fill-ring/                      # 圆圈游戏
-│   ├── grid-painting/                  # 无限交互网格画布（单文件实现）
+│   ├── kinetic-grid/                   # 物理模拟动力网格
+│   │   ├── index.html
+│   │   ├── vertical-lines.html
+│   │   └── white-squares.html
+│   ├── pi-memory/                      # 圆周率记忆游戏
 │   │   └── index.html
-│   └── pi-memory/                      # 圆周率记忆
-├── old/                                # 旧版本备份
-│   ├── index.html                      # 旧版主页
-│   ├── ABC/
-│   ├── ClickHere/
-│   ├── ClickHere2/
-│   ├── counter/
-│   │   └── server/                     # Node.js 后端实现（已废弃）
-│   ├── cps/
-│   ├── error-choice/
-│   ├── oss/
-│   ├── PinkBang/
-│   └── typing/
-└── .kiro/                              # Kiro 配置目录
-    ├── steering/                       # 项目指导文档
-    └── settings/                       # 设置文件
+│   ├── PinkBang/                       # CSS 动画与粒子特效
+│   │   └── index.html
+│   └── typing/                         # 打字练习工具
+│       ├── index.html
+│       ├── typing.js
+│       ├── presets.js
+│       ├── styles.css
+│       └── tailwind.css
+└── old/                                # 旧版本备份
+    ├── index.html                      # 旧版主页
+    ├── ABC/
+    ├── ClickHere/
+    ├── ClickHere2/
+    ├── counter/
+    │   └── server/                     # Node.js 后端实现（已废弃）
+    ├── cps/
+    ├── error-choice/
+    ├── oss/
+    ├── PinkBang/
+    └── typing/
 ```
 
 ### 关键文件说明
 
-- **`index.html`**：主页入口，加载所有核心模块
-- **`js/homepage-controller.js`**：主页初始化总控，协调主题、Canvas、项目展示等模块
-- **`js/projects-data.js`**：维护所有子项目的元数据（名称、路径、描述、标签等）
-- **`js/theme-config.js`**：主题的颜色方案
-- **`projects/*/index.html`**：各子项目的独立入口
+- **`index.html`**：主页入口，加载所有核心样式与脚本模块
+- **`assets/canvas-world.css`**：四象限画布、导航按钮、探索菜单与资料/游戏控制栏样式
+- **`js/homepage-controller.js`**：主页初始化总控，协调主题、Canvas、项目展示与快捷键模块
+- **`js/canvas-background-controller.js`**：四象限网格渲染、视角动画、探索模式缩放及游戏/资料面板同步
+- **`js/canvas-games.js` / `js/canvas-snake-worker.js`**：画布内自动贪吃蛇与自动俄罗斯方块实现
+- **`js/profile-config.js` / `js/canvas-profile.js`**：个人资料配置与「关于我」面板渲染
+- **`js/projects-data.js`**：维护所有站内及外部子项目的元数据（名称、分类、路径/外链、描述、标签、图标）
+- **`js/theme-config.js`**：四套主题的画布与主页配色方案
+- **`projects/*/index.html`**：各站内子项目的独立入口
 
 ### 子项目开发约定
 
@@ -304,20 +343,35 @@ projects/project-name/
 
 ### 主题开发
 
-修改或添加主题需编辑 `js/theme-config.js`：
+修改或添加主题需编辑 `js/theme-config.js` 中的 `THEME_CONFIG` 与 `THEME_KEYS`，并在 `index.html` 中添加对应的主题按钮样式与入口：
 
 ```javascript
-const themes = [
-  {
-    id: 'new-theme',
-    name: '新主题',
-    colors: {
-      background: '#ffffff',
-      text: '#000000',
-      // ... 其他颜色定义
+const THEME_CONFIG = {
+  // ... 现有主题
+  newTheme: {
+    canvas: {
+      bgColor: '#f7f7f7',
+      lineColor: '#e0e0e0',
+      axisColor: '#bbbbbb',
+      highlightColor: '#000000',
+      blockColor: '#ffffff',
+      highlightOpacity: 0.1
+    },
+    homepage: {
+      bodyBg: 'linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%)',
+      textColor: '#212529',
+      cardBg: 'rgba(255, 255, 255, 0.95)',
+      cardBorder: 'rgba(0, 0, 0, 0.1)',
+      accentColor: '#6c757d',
+      shadowColor: 'rgba(0, 0, 0, 0.4)',
+      statColor: '#212529',
+      linkBg: 'linear-gradient(135deg, #667eea, #764ba2)',
+      linkShadow: 'rgba(102, 126, 234, 0.3)'
     }
   }
-];
+};
+
+const THEME_KEYS = ['light', 'dark', 'pink', 'blue', 'newTheme'];
 ```
 
 ### 调试技巧
@@ -335,7 +389,7 @@ const themes = [
 
 - **GitHub Pages**：推送到 `gh-pages` 分支或配置 `main` 分支
 - **Netlify / Vercel**：连接 Git 仓库自动部署
-- **传统服务器**：上传所有文件到 Web 服务器根目录
+- **传统服务器 / 云服务器**：上传所有文件到 Web 服务器根目录，详细 Ubuntu / Debian + Nginx 配置见 [DEPLOYMENT.md](DEPLOYMENT.md)
 - **对象存储**：阿里云 OSS、腾讯云 COS、AWS S3 等
 
 ### 部署注意事项
@@ -417,7 +471,7 @@ A: 可能的原因：
 
 ### Q: 如何添加新的主题？
 
-A: 编辑 `js/theme-config.js`，在 `themes` 数组中添加新的主题对象，然后更新快捷键绑定。
+A: 编辑 `js/theme-config.js`，在 `THEME_CONFIG` 对象中添加主题配色并把键名加入 `THEME_KEYS` 数组，然后在 `index.html` 中补充对应的主题切换按钮样式。
 
 ### Q: 子项目可以单独运行吗？
 

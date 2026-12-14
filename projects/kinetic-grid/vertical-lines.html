@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>&#8203;</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #ffffff;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: crosshair;
+      touch-action: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('c');
+      const ctx = canvas.getContext('2d', { alpha: false });
+
+      const STEP_X = 17;
+      const SEG_Y = 12;
+      const BASE_WIDTH = 1.1;
+      const MAX_WIDTH = 1.8;
+      const RADIUS = 155;
+      const RADIUS_SQ = RADIUS * RADIUS;
+
+      let width = 0;
+      let height = 0;
+      let dpr = 1;
+      let cols = 0;
+      let nodesY = 0;
+
+      let lineX;
+      let nodeY;
+      let ox, vx, nextVx;
+      let colEnergy;
+      const waves = [];
+
+      const pointer = {
+        x: -9999,
+        y: -9999,
+        tx: -9999,
+        ty: -9999,
+        vx: 0,
+        vy: 0,
+        active: false,
+        presence: 0
+      };
+
+      function initLines() {
+        width = Math.max(1, window.innerWidth);
+        height = Math.max(1, window.innerHeight);
+        dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        cols = Math.max(2, Math.floor(width / STEP_X) + 1);
+        const spanX = (cols - 1) * STEP_X;
+        const startX = (width - spanX) * 0.5;
+
+        nodesY = Math.max(4, Math.ceil(height / SEG_Y) + 1);
+        const actualSegY = height / (nodesY - 1);
+
+        lineX = new Float32Array(cols);
+        for (let c = 0; c < cols; c++) {
+          lineX[c] = startX + c * STEP_X;
+        }
+
+        nodeY = new Float32Array(nodesY);
+        for (let r = 0; r < nodesY; r++) {
+          nodeY[r] = r * actualSegY;
+        }
+
+        const total = cols * nodesY;
+        ox = new Float32Array(total);
+        vx = new Float32Array(total);
+        nextVx = new Float32Array(total);
+        colEnergy = new Float32Array(cols);
+      }
+
+      function onPointerMove(e) {
+        const nx = e.clientX;
+        const ny = e.clientY;
+        if (!pointer.active) {
+          pointer.x = nx;
+          pointer.y = ny;
+        }
+        pointer.tx = nx;
+        pointer.ty = ny;
+        pointer.active = true;
+      }
+
+      function onPointerLeave() {
+        pointer.active = false;
+      }
+
+      function onPointerDown(e) {
+        const wx = e.clientX;
+        const wy = e.clientY;
+        pointer.tx = wx;
+        pointer.ty = wy;
+        pointer.x = wx;
+        pointer.y = wy;
+        pointer.active = true;
+
+        const maxR = Math.hypot(
+          Math.max(wx, width - wx),
+          Math.max(wy, height - wy)
+        ) + 40;
+        waves.push({ x: wx, y: wy, prevR: 0, currR: 0, maxR });
+      }
+
+      window.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointerdown', onPointerDown);
+      document.addEventListener('mouseleave', onPointerLeave);
+      window.addEventListener('blur', onPointerLeave);
+      window.addEventListener('resize', initLines);
+
+      initLines();
+
+      let lastTime = performance.now();
+
+      function stepPhysics(dt) {
+        const mx = pointer.x;
+        const my = pointer.y;
+        const pvx = pointer.vx;
+        const pres = pointer.presence;
+        const damp = Math.pow(0.83, dt);
+        const eDecay = Math.pow(0.89, dt);
+        const dragBase = Math.max(-28, Math.min(28, pvx * 1.05));
+
+        for (let w = waves.length - 1; w >= 0; w--) {
+          const wave = waves[w];
+          wave.prevR = wave.currR;
+          wave.currR += 10.4 * dt;
+          if (wave.currR - 24 > wave.maxR) {
+            waves.splice(w, 1);
+          }
+        }
+
+        const hasWaves = waves.length > 0;
+
+        for (let c = 0; c < cols; c++) {
+          const hx = lineX[c];
+          const dx = hx - mx;
+          const dxSq = dx * dx;
+          const nearCursorX = pres > 0.004 && dxSq < RADIUS_SQ;
+          const baseIdx = c * nodesY;
+
+          let maxDisp = 0;
+          let peakBoost = 0;
+
+          for (let r = 0; r < nodesY; r++) {
+            const idx = baseIdx + r;
+            const py = nodeY[r];
+
+            if (hasWaves) {
+              for (let w = 0; w < waves.length; w++) {
+                const wave = waves[w];
+                const wdx = hx - wave.x;
+                const wdy = py - wave.y;
+                const wd = Math.hypot(wdx, wdy);
+                if (wd > wave.prevR && wd <= wave.currR) {
+                  const dir = wdx >= 0 ? 1 : -1;
+                  const rx = wd > 0.5 ? wdx / wd : dir;
+                  vx[idx] += rx * 7.2 + dir * 1.8;
+                  if (peakBoost < 0.9) peakBoost = 0.9;
+                }
+              }
+            }
+
+            let targetOx = 0;
+            if (nearCursorX) {
+              const dy = py - my;
+              const dSq = dxSq + dy * dy;
+              if (dSq < RADIUS_SQ) {
+                const d = Math.sqrt(dSq);
+                const t = 1 - d / RADIUS;
+                const ease = t * t * (3 - 2 * t) * pres;
+                if (ease > peakBoost) peakBoost = ease;
+
+                const part = (dx / Math.max(d, 16)) * ease * 23.0;
+                const drag = dragBase * ease;
+                targetOx = part + drag;
+              }
+            }
+
+            const prevOx = r > 0 ? ox[idx - 1] : 0;
+            const nextOx = r < nodesY - 1 ? ox[idx + 1] : 0;
+            const tension = (prevOx + nextOx - 2 * ox[idx]) * 0.24;
+            const restore = (targetOx - ox[idx]) * 0.13;
+
+            nextVx[idx] = (vx[idx] + (restore + tension) * dt) * damp;
+          }
+
+          for (let r = 0; r < nodesY; r++) {
+            const idx = baseIdx + r;
+            vx[idx] = nextVx[idx];
+            ox[idx] += vx[idx] * dt;
+            const a = Math.abs(ox[idx]);
+            if (a > maxDisp) maxDisp = a;
+          }
+
+          const dispFactor = Math.min(1, maxDisp * 0.045);
+          colEnergy[c] = Math.max(peakBoost, dispFactor, colEnergy[c] * eDecay);
+        }
+      }
+
+      function frame(now) {
+        const rawDt = Math.min((now - lastTime) / 16.6667, 2.4);
+        lastTime = now;
+
+        const prevX = pointer.x;
+        const prevY = pointer.y;
+        const lerp = 1 - Math.pow(0.58, rawDt);
+        if (pointer.active) {
+          pointer.x += (pointer.tx - pointer.x) * lerp;
+          pointer.y += (pointer.ty - pointer.y) * lerp;
+          pointer.presence += (1 - pointer.presence) * (1 - Math.pow(0.8, rawDt));
+        } else {
+          pointer.presence *= Math.pow(0.88, rawDt);
+        }
+
+        const instVx = (pointer.x - prevX) / Math.max(rawDt, 0.25);
+        const instVy = (pointer.y - prevY) / Math.max(rawDt, 0.25);
+        pointer.vx = pointer.vx * Math.pow(0.74, rawDt) + instVx * 0.36;
+        pointer.vy = pointer.vy * Math.pow(0.74, rawDt) + instVy * 0.36;
+
+        if (rawDt > 1.15) {
+          const halfDt = rawDt * 0.5;
+          stepPhysics(halfDt);
+          stepPhysics(halfDt);
+        } else {
+          stepPhysics(rawDt);
+        }
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, width, height);
+
+        ctx.lineCap = 'butt';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = 'rgb(36,36,36)';
+        ctx.lineWidth = BASE_WIDTH;
+        ctx.beginPath();
+
+        const activeCols = [];
+
+        for (let c = 0; c < cols; c++) {
+          if (colEnergy[c] < 0.004) {
+            const hx = lineX[c];
+            ctx.moveTo(hx, 0);
+            ctx.lineTo(hx, height);
+          } else {
+            activeCols.push(c);
+          }
+        }
+
+        ctx.stroke();
+
+        for (let k = 0; k < activeCols.length; k++) {
+          const c = activeCols[k];
+          const hx = lineX[c];
+          const e = Math.min(1, colEnergy[c]);
+          const baseIdx = c * nodesY;
+          const shade = Math.round(36 * (1 - e));
+
+          ctx.beginPath();
+          ctx.lineWidth = BASE_WIDTH + (MAX_WIDTH - BASE_WIDTH) * e;
+          ctx.strokeStyle = `rgb(${shade},${shade},${shade})`;
+
+          let x0 = hx + ox[baseIdx];
+          let y0 = nodeY[0];
+          ctx.moveTo(x0, y0);
+
+          for (let r = 1; r < nodesY - 1; r++) {
+            const xr = hx + ox[baseIdx + r];
+            const yr = nodeY[r];
+            const xn = hx + ox[baseIdx + r + 1];
+            const yn = nodeY[r + 1];
+            ctx.quadraticCurveTo(xr, yr, (xr + xn) * 0.5, (yr + yn) * 0.5);
+          }
+
+          const lastIdx = baseIdx + nodesY - 1;
+          ctx.lineTo(hx + ox[lastIdx], nodeY[nodesY - 1]);
+          ctx.stroke();
+        }
+
+        requestAnimationFrame(frame);
+      }
+
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>

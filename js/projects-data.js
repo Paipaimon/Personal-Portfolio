@@ -140,6 +140,15 @@ const PROJECTS_DATA = [
         folder: 'projects/kinetic-grid'
     },
     {
+        name: '4x4 Geometric Art Generator',
+        title: '几何艺术生成器',
+        type: 'Tool',
+        description: '一个基于 4x4 网格的几何艺术生成器，用户可以随机生成或自定义几何图案。',
+        tags: ['AI','Canvas', 'Art', 'Generator'],
+        icon: '🎨',
+        folder: 'projects/geometric-generator'
+    },
+    {
         name: 'Color Blind Runner',
         title: 'Color Blind Runner',
         type: 'Game',
