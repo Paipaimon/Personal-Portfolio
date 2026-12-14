@@ -5,7 +5,7 @@ self.onmessage = event => {
     const { id, seed } = event.data;
     try {
         const plan = CanvasGames.planSnakeCandidates(seed, {
-            candidates: 8,
+            candidates: 12,
             onProgress: progress => self.postMessage({ id, type: 'progress', ...progress })
         });
         self.postMessage({ id, type: 'complete', plan });

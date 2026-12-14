@@ -20,6 +20,7 @@ class CanvasBackgroundController {
         };
         this.snake = new CanvasGames.AutoSnake();
         this.tetris = new CanvasGames.AutoTetris();
+        this.effects = [];
         this.defaultView = true;
         this.exploring = false;
         this.focusedView = 'default';
@@ -222,7 +223,7 @@ class CanvasBackgroundController {
         const availableWidth = Math.max(180, this.state.width - 48);
         const availableHeight = Math.max(180, this.state.height - top - bottom);
         const isGame = name === 'snake' || name === 'tetris';
-        const regionHeight = (r.h + (isGame ? 1 : 0)) * 50;
+        const regionHeight = (r.h + (isGame ? 1.5 : 0)) * 50;
         const scale = this.exploring ? Math.min(name === 'profile' ? 1.2 : 1, availableWidth / (r.w * 50), availableHeight / (regionHeight + 50)) : 1;
         const regionWidth = !this.exploring && name === 'profile' ? Math.min(r.w * 50, availableWidth) : r.w * 50;
         const target = {
@@ -310,7 +311,7 @@ class CanvasBackgroundController {
             g.lastX = event.clientX;
             g.lastY = event.clientY;
         } else if (!this.pointers.size && event.target === this.canvas) this.generateInteractiveBlocks(event.clientX, event.clientY);
-        this.canvas.style.cursor = g ? 'grabbing' : 'grab';
+        this.updateCursor(event.clientX, event.clientY);
     }
 
     pointerUp(event, cancelled = false) {
@@ -328,6 +329,73 @@ class CanvasBackgroundController {
             this.gesture = { x: remaining.x, y: remaining.y, lastX: remaining.x, lastY: remaining.y, moved: true };
             this.state.isDragging = true;
         }
+        this.updateCursor(event.clientX, event.clientY);
+    }
+
+    getGameCellAtGrid(gridX, gridY) {
+        const snake = this.regions.snake;
+        if (gridX >= snake.x && gridX < snake.x + snake.w && gridY >= snake.y && gridY < snake.y + snake.h) {
+            return { game: 'snake', x: gridX - snake.x, y: gridY - snake.y };
+        }
+        const tetris = this.regions.tetris;
+        if (gridX >= tetris.x && gridX < tetris.x + tetris.w && gridY >= tetris.y && gridY < tetris.y + tetris.h) {
+            return { game: 'tetris', x: gridX - tetris.x, y: gridY - tetris.y };
+        }
+        return null;
+    }
+
+    updateCursor(clientX, clientY) {
+        if (this.gesture) {
+            this.canvas.style.cursor = 'grabbing';
+            return;
+        }
+        const { gridX, gridY } = this.getGridFromScreen(clientX, clientY);
+        if ((gridX === 0 || gridX === -1) && (gridY === 0 || gridY === -1)) {
+            this.canvas.style.cursor = 'pointer';
+            return;
+        }
+        const cell = this.getGameCellAtGrid(gridX, gridY);
+        if (cell) {
+            const interactive = cell.game === 'snake'
+                ? this.snake.canSetFood(cell.x, cell.y)
+                : this.tetris.canAddBlock(cell.x, cell.y);
+            this.canvas.style.cursor = interactive ? 'pointer' : 'grab';
+            return;
+        }
+        const hitBlock = this.state.erasableBlocks.some(block => block.gridX === gridX && block.gridY === gridY && !block.isClicked);
+        this.canvas.style.cursor = hitBlock ? 'pointer' : 'grab';
+    }
+
+    pushEffect(effect) {
+        if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+        this.effects.push({ ...effect, start: performance.now() });
+    }
+
+    handleSnakeClick(x, y) {
+        if (!this.snake.canSetFood(x, y)) return false;
+        if (this.snakePlanning || this.snakeWorker) {
+            this.planRequest++;
+            this.snakeWorker?.terminate();
+            this.snakeWorker = null;
+            this.snakePlanning = false;
+        }
+        if (!this.snake.setFood(x, y)) return false;
+        const r = this.regions.snake;
+        this.pushEffect({ type: 'food-move', gridX: r.x + x, gridY: r.y + y, duration: 320 });
+        this.draw();
+        return true;
+    }
+
+    handleTetrisClick(x, y) {
+        const result = this.tetris.addBlock(x, y);
+        if (!result.added) return false;
+        const r = this.regions.tetris;
+        this.pushEffect({ type: 'block-add', gridX: r.x + x, gridY: r.y + y, duration: 260 });
+        for (const row of result.clearedRows) {
+            this.pushEffect({ type: 'line-clear', gridX: r.x, gridY: r.y + row, w: r.w, duration: 360 });
+        }
+        this.draw();
+        return true;
     }
 
     clickAt(x, y) {
@@ -336,6 +404,12 @@ class CanvasBackgroundController {
         if (gridX === -1 && gridY === -1) { this.focusRegion('default'); return; }
         if (gridX === 0 && gridY === -1) { this.focusRegion('snake'); return; }
         if (gridX === -1 && gridY === 0) { this.focusRegion('tetris'); return; }
+        const gameCell = this.getGameCellAtGrid(gridX, gridY);
+        if (gameCell) {
+            if (gameCell.game === 'snake') this.handleSnakeClick(gameCell.x, gameCell.y);
+            else this.handleTetrisClick(gameCell.x, gameCell.y);
+            return;
+        }
         const hit = this.state.erasableBlocks.find(block => block.gridX === gridX && block.gridY === gridY && !block.isClicked);
         if (hit) {
             hit.isClicked = true;
@@ -391,8 +465,8 @@ class CanvasBackgroundController {
         });
         ctx.globalAlpha = 1;
         this.drawRegion('profile', '01 / 关于我', '关于我 · 媒体与联系', theme);
-        this.drawRegion('tetris', '02 / 自动俄罗斯方块', `10 × 16   ·   已消除 ${this.tetris.lines} 行`, theme);
-        this.drawRegion('snake', '03 / 自动贪吃蛇', `${this.snake.size} × ${this.snake.size} · 得分 ${this.snake.score}`, theme);
+        this.drawRegion('tetris', '02 / 自动俄罗斯方块', `10 × 16 · 已消除 ${this.tetris.lines} 行 · 点击相邻空格添块`, theme, '可交互');
+        this.drawRegion('snake', '03 / 自动贪吃蛇', `${this.snake.size} × ${this.snake.size} · 得分 ${this.snake.score} · 点击空格移动食物`, theme, '可交互');
         const snake = this.regions.snake;
         this.snake.body.forEach((cell, index) => {
             ctx.fillStyle = c.highlightColor;
@@ -412,35 +486,128 @@ class CanvasBackgroundController {
         const tile = (x, y, color) => {
             if (y < 0) return;
             ctx.fillStyle = c.highlightColor;
-            ctx.globalAlpha = 0.35 + color * 0.075;
+            ctx.globalAlpha = color === 8 ? 0.88 : 0.35 + color * 0.075;
             ctx.fillRect((r.x + x) * 50 + 2, (r.y + y) * 50 + 2, 46, 46);
             ctx.globalAlpha = 1;
-            ctx.strokeStyle = c.axisColor;
-            ctx.lineWidth = 1;
+            ctx.strokeStyle = color === 8 ? c.bgColor : c.axisColor;
+            ctx.lineWidth = color === 8 ? 1.5 : 1;
             ctx.strokeRect((r.x + x) * 50 + 5, (r.y + y) * 50 + 5, 40, 40);
         };
         this.tetris.board.forEach((row, y) => row.forEach((color, x) => { if (color) tile(x, y, color); }));
         const piece = this.tetris.piece;
         if (piece) piece.matrix.forEach((row, y) => row.forEach((filled, x) => { if (filled) tile(piece.x + x, piece.y + y, piece.color); }));
+
+        // Draw transient interaction feedback effects.
+        const now = performance.now();
+        this.effects.forEach(effect => {
+            const progress = Math.min(1, (now - effect.start) / effect.duration);
+            const alpha = 1 - progress;
+            if (effect.type === 'food-move') {
+                const cx = (effect.gridX + 0.5) * 50, cy = (effect.gridY + 0.5) * 50;
+                ctx.strokeStyle = c.highlightColor;
+                ctx.globalAlpha = alpha * 0.85;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(cx, cy, 10 + 18 * progress, 0, Math.PI * 2);
+                ctx.stroke();
+            } else if (effect.type === 'block-add') {
+                const inset = 2 + 6 * progress;
+                ctx.strokeStyle = c.highlightColor;
+                ctx.globalAlpha = alpha * 0.9;
+                ctx.lineWidth = 2;
+                ctx.strokeRect(effect.gridX * 50 + inset, effect.gridY * 50 + inset, 50 - inset * 2, 50 - inset * 2);
+            } else if (effect.type === 'line-clear') {
+                ctx.fillStyle = c.highlightColor;
+                ctx.globalAlpha = alpha * 0.35;
+                ctx.fillRect(effect.gridX * 50, effect.gridY * 50, effect.w * 50, 50);
+            }
+            ctx.globalAlpha = 1;
+        });
+
         if (this.state.hasMouse && !this.gesture) {
             const cell = this.getGridFromScreen(this.state.hoverX, this.state.hoverY);
-            ctx.fillStyle = c.highlightColor;
-            ctx.globalAlpha = c.highlightOpacity;
-            ctx.fillRect(cell.gridX * 50, cell.gridY * 50, 50, 50);
-            ctx.globalAlpha = 1;
+            const gameCell = this.getGameCellAtGrid(cell.gridX, cell.gridY);
+            if (gameCell?.game === 'snake' && this.snake.canSetFood(gameCell.x, gameCell.y)) {
+                const cx = (cell.gridX + 0.5) * 50, cy = (cell.gridY + 0.5) * 50;
+                ctx.fillStyle = c.highlightColor;
+                ctx.globalAlpha = Math.max(c.highlightOpacity, 0.14);
+                ctx.fillRect(cell.gridX * 50 + 2, cell.gridY * 50 + 2, 46, 46);
+                ctx.save();
+                ctx.strokeStyle = c.highlightColor;
+                ctx.globalAlpha = 0.72;
+                ctx.lineWidth = 1.8;
+                ctx.setLineDash([4, 3]);
+                ctx.beginPath(); ctx.arc(cx, cy, 11, 0, Math.PI * 2); ctx.stroke();
+                ctx.restore();
+                ctx.fillStyle = c.highlightColor;
+                ctx.globalAlpha = 0.72;
+                ctx.fillRect(cx - 2, cy - 2, 4, 4);
+                ctx.globalAlpha = 1;
+            } else if (gameCell?.game === 'tetris' && this.tetris.canAddBlock(gameCell.x, gameCell.y)) {
+                const willClear = this.tetris.wouldClearLine(gameCell.x, gameCell.y);
+                if (willClear) {
+                    ctx.fillStyle = c.highlightColor;
+                    ctx.globalAlpha = 0.16;
+                    ctx.fillRect(r.x * 50, cell.gridY * 50, r.w * 50, 50);
+                }
+                ctx.fillStyle = c.highlightColor;
+                ctx.globalAlpha = willClear ? 0.32 : 0.22;
+                ctx.fillRect(cell.gridX * 50 + 3, cell.gridY * 50 + 3, 44, 44);
+                ctx.save();
+                ctx.strokeStyle = c.highlightColor;
+                ctx.globalAlpha = 0.85;
+                ctx.lineWidth = 1.6;
+                ctx.setLineDash([5, 4]);
+                ctx.strokeRect(cell.gridX * 50 + 4, cell.gridY * 50 + 4, 42, 42);
+                ctx.restore();
+                const cx = (cell.gridX + 0.5) * 50, cy = (cell.gridY + 0.5) * 50;
+                ctx.strokeStyle = c.highlightColor;
+                ctx.globalAlpha = 0.8;
+                ctx.lineWidth = 1.8;
+                ctx.beginPath();
+                ctx.moveTo(cx - 6, cy); ctx.lineTo(cx + 6, cy);
+                ctx.moveTo(cx, cy - 6); ctx.lineTo(cx, cy + 6);
+                ctx.stroke();
+                ctx.globalAlpha = 1;
+            } else {
+                ctx.fillStyle = c.highlightColor;
+                ctx.globalAlpha = c.highlightOpacity;
+                ctx.fillRect(cell.gridX * 50, cell.gridY * 50, 50, 50);
+                ctx.globalAlpha = 1;
+            }
         }
         ctx.restore();
         this.syncWorldElements();
     }
 
-    drawRegion(name, title, subtitle, theme) {
+    drawRegion(name, title, subtitle, theme, badge = '') {
         const r = this.regions[name], ctx = this.ctx;
         ctx.strokeStyle = theme.canvas.axisColor;
         ctx.lineWidth = 1.5;
         ctx.strokeRect(r.x * 50, r.y * 50, r.w * 50, r.h * 50);
         ctx.fillStyle = theme.homepage.textColor;
         ctx.font = '600 17px ui-monospace, monospace';
-        ctx.fillText(title, r.x * 50, r.y * 50 - 36);
+        const titleX = r.x * 50, titleY = r.y * 50 - 36;
+        ctx.fillText(title, titleX, titleY);
+        if (badge) {
+            const titleW = ctx.measureText(title).width;
+            ctx.font = '600 11px ui-monospace, monospace';
+            const badgeText = `✦ ${badge}`;
+            const badgeW = ctx.measureText(badgeText).width + 14;
+            const badgeX = titleX + titleW + 10, badgeY = titleY - 14, badgeH = 19;
+            ctx.fillStyle = theme.canvas.highlightColor;
+            ctx.globalAlpha = 0.12;
+            ctx.fillRect(badgeX, badgeY, badgeW, badgeH);
+            ctx.globalAlpha = 0.75;
+            ctx.strokeStyle = theme.canvas.axisColor;
+            ctx.lineWidth = 1;
+            ctx.strokeRect(badgeX, badgeY, badgeW, badgeH);
+            ctx.fillStyle = theme.canvas.highlightColor;
+            ctx.globalAlpha = 0.92;
+            ctx.fillText(badgeText, badgeX + 7, titleY - 1);
+            ctx.globalAlpha = 1;
+        }
+        ctx.fillStyle = theme.homepage.textColor;
         ctx.font = '12px ui-monospace, monospace';
         ctx.globalAlpha = 0.65;
         ctx.fillText(subtitle, r.x * 50, r.y * 50 - 14);
@@ -465,7 +632,7 @@ class CanvasBackgroundController {
         for (const name of ['snake', 'tetris']) {
             const game = this.regions[name];
             const controls = name === 'snake' ? this.snakeControls : this.tetrisControls;
-            place(controls, game.x, game.y + game.h + 0.2, game.w * 50, 40);
+            place(controls, game.x, game.y + game.h + 0.2, game.w * 50, 64);
         }
     }
 
@@ -494,6 +661,7 @@ class CanvasBackgroundController {
                 if (block.isClicked) block.fadeProgress = Math.min(1, (time - block.fadeStartTime) / 200);
                 return block.fadeProgress < 1;
             });
+            this.effects = this.effects.filter(effect => (time - effect.start) < effect.duration);
             this.draw();
         }
         this.animationFrame = requestAnimationFrame(this.loop);

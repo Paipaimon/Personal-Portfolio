@@ -151,11 +151,11 @@ body.canvas-exploring { overflow-y: hidden; touch-action: none; }
     left: 0;
     transform-origin: 0 0;
     transition: none !important;
-    pointer-events: auto;
     color: var(--homepage-text-color);
 }
 
 #canvas-profile {
+    pointer-events: auto;
     /* Keep the profile behind the navigation and other canvas controls. */
     z-index: -1;
     width: 500px;
@@ -307,11 +307,18 @@ body.canvas-exploring { overflow-y: hidden; touch-action: none; }
 
 .canvas-region-links button:hover { color: var(--canvas-highlight-color); text-decoration: underline; }
 
-.canvas-game-controls { padding-top: 4px; }
+.canvas-game-controls { padding-top: 4px; pointer-events: none; }
 #canvas-snake-controls { width: 600px; }
 #canvas-tetris-controls { width: 500px; }
 .canvas-game-controls .canvas-region-links { gap: 6px 16px; }
 .canvas-game-controls [data-canvas-reset] { color: var(--canvas-highlight-color); }
+.canvas-game-hint {
+    margin-top: 4px;
+    font-size: 11px;
+    line-height: 16px;
+    opacity: .68;
+    pointer-events: none;
+}
 
 /* Compensate for the world camera fitting full boards on narrow screens. */
 @media (max-width: 600px) {
@@ -325,6 +332,7 @@ body.canvas-exploring { overflow-y: hidden; touch-action: none; }
     .canvas-region-links button { font-size: 18px !important; line-height: 24px; }
     .canvas-profile-age { font-size: 16px; line-height: 22px; }
     .canvas-game-controls .canvas-region-links { gap: 6px 14px; }
+    .canvas-game-hint { font-size: 15px; line-height: 20px; }
     body:not(.canvas-exploring) .canvas-profile-link { width: 44px; height: 44px; }
     body:not(.canvas-exploring) .canvas-profile-link svg { width: 22px; height: 22px; }
     body:not(.canvas-exploring) #canvas-profile > .canvas-region-links { gap: 8px 10px; }
