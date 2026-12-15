@@ -7,6 +7,8 @@ class ProjectDisplayController {
     constructor(projectsData) {
         this.projects = projectsData || PROJECTS_DATA;
         this.activeType = null;
+        this.cardInteractionCleanup = null;
+        this.revealObserver = null;
     }
 
     /**
@@ -51,26 +53,39 @@ class ProjectDisplayController {
      * 创建项目卡片
      */
     createProjectCard(project) {
-        const projectDiv = document.createElement('div');
+        const projectDiv = document.createElement('article');
         projectDiv.className = 'project-item';
         const link = this.getProjectLink(project);
         const extraAttrs = link.external
             ? ' target="_blank" rel="noopener noreferrer"'
             : '';
+        const arrow = link.external ? '↗' : '→';
+        const externalBadge = link.external
+            ? '<span class="project-external-badge">外部站点 ↗</span>'
+            : '';
 
         projectDiv.innerHTML = `
+            <span class="project-card-accent" aria-hidden="true"></span>
             <div class="project-header">
-                <div class="project-icon">${project.icon}</div>
-                <div>
+                <div class="project-icon" aria-hidden="true">${project.icon}</div>
+                <div class="project-heading-meta">
                     <div class="project-title">${project.title}</div>
-                    <div class="project-type">${project.type}</div>
+                    <div class="project-type-row">
+                        <span class="project-type">${project.type}</span>
+                        ${externalBadge}
+                    </div>
                 </div>
             </div>
             <div class="project-description">${project.description}</div>
             <div class="project-tags">
                 ${project.tags.map(tag => `<span class="tag">${tag}</span>`).join('')}
             </div>
-            <a href="${link.href}" class="project-link"${extraAttrs}>${link.label}</a>
+            <div class="project-card-footer">
+                <a href="${link.href}" class="project-link" data-external="${link.external}"${extraAttrs}>
+                    <span>${link.label}</span>
+                    <span class="project-link-arrow" aria-hidden="true">${arrow}</span>
+                </a>
+            </div>
         `;
 
         return projectDiv;
@@ -89,7 +104,6 @@ class ProjectDisplayController {
 
         // 确保项目列表可见和可交互
         projectList.style.opacity = '1';
-        projectList.style.transform = 'translateY(0) scale(1)';
         projectList.style.pointerEvents = 'auto';
         
         // 清空现有内容
@@ -106,14 +120,9 @@ class ProjectDisplayController {
             projectCard.hidden = this.activeType !== null && project.type !== this.activeType;
             projectList.appendChild(projectCard);
         });
-        
-        // 确保所有项目卡片都可见
-        const projectItems = projectList.querySelectorAll('.project-item');
-        projectItems.forEach(item => {
-            item.style.opacity = '1';
-            item.style.transform = 'translateY(0)';
-            item.style.pointerEvents = 'auto';
-        });
+
+        this.setupCardInteractions(projectList);
+        this.setupCardReveal(projectList);
 
         this.renderProjectFilters(projectList, counts);
         const randomButton = document.getElementById('randomProject');
@@ -122,6 +131,174 @@ class ProjectDisplayController {
             randomButton.onclick = () => this.openRandomProject();
         }
         console.log(`已渲染 ${this.projects.length} 个项目`);
+    }
+
+    /**
+     * 为项目卡片绑定 3D 倾斜、邻近边框流光、磁吸按钮与点击涟漪效果
+     */
+    setupCardInteractions(projectList) {
+        this.cardInteractionCleanup?.();
+        const prefersReduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const listeners = [];
+        const listen = (target, type, handler, options) => {
+            target.addEventListener(type, handler, options);
+            listeners.push(() => target.removeEventListener(type, handler, options));
+        };
+
+        let activeCard = null;
+        let activeButton = null;
+        let pressedCard = null;
+        let rafId = 0;
+        let lastPointer = null;
+
+        const resetCardTilt = card => {
+            if (!card) return;
+            card.classList.remove('is-tilting', 'is-pressed');
+            card.style.setProperty('--rx', '0deg');
+            card.style.setProperty('--ry', '0deg');
+        };
+
+        const resetButtonMagnet = button => {
+            if (!button) return;
+            button.style.setProperty('--btn-tx', '0px');
+            button.style.setProperty('--btn-ty', '0px');
+        };
+
+        const updatePointerEffects = () => {
+            rafId = 0;
+            if (!lastPointer || prefersReduced()) return;
+            const { clientX, clientY, target } = lastPointer;
+            const hoveredCard = target?.closest?.('.project-item') || null;
+            const hoveredButton = target?.closest?.('.project-link') || null;
+
+            if (activeCard && activeCard !== hoveredCard) {
+                resetCardTilt(activeCard);
+            }
+            activeCard = hoveredCard;
+
+            if (activeButton && activeButton !== hoveredButton) {
+                resetButtonMagnet(activeButton);
+            }
+            activeButton = hoveredButton;
+
+            const cards = projectList.querySelectorAll('.project-item:not([hidden])');
+            for (const card of cards) {
+                const rect = card.getBoundingClientRect();
+                const localX = clientX - rect.left;
+                const localY = clientY - rect.top;
+                const dx = Math.max(0, rect.left - clientX, clientX - rect.right);
+                const dy = Math.max(0, rect.top - clientY, clientY - rect.bottom);
+                const dist = Math.hypot(dx, dy);
+
+                if (card === hoveredCard) {
+                    const nx = Math.max(-1, Math.min(1, (localX / Math.max(1, rect.width) - 0.5) * 2));
+                    const ny = Math.max(-1, Math.min(1, (localY / Math.max(1, rect.height) - 0.5) * 2));
+                    card.classList.add('is-tilting');
+                    card.style.setProperty('--mx', `${localX.toFixed(1)}px`);
+                    card.style.setProperty('--my', `${localY.toFixed(1)}px`);
+                    card.style.setProperty('--rx', `${(-ny * 5.8).toFixed(2)}deg`);
+                    card.style.setProperty('--ry', `${(nx * 6.4).toFixed(2)}deg`);
+                    card.style.setProperty('--border-glow-opacity', '1');
+                } else if (dist < 240) {
+                    const strength = Math.max(0, 1 - dist / 240) * 0.78;
+                    card.style.setProperty('--mx', `${localX.toFixed(1)}px`);
+                    card.style.setProperty('--my', `${localY.toFixed(1)}px`);
+                    card.style.setProperty('--border-glow-opacity', strength.toFixed(2));
+                } else if (card.style.getPropertyValue('--border-glow-opacity') !== '0') {
+                    card.style.setProperty('--border-glow-opacity', '0');
+                }
+            }
+
+            if (hoveredButton) {
+                const bRect = hoveredButton.getBoundingClientRect();
+                const bx = (clientX - (bRect.left + bRect.width / 2)) / Math.max(1, bRect.width / 2);
+                const by = (clientY - (bRect.top + bRect.height / 2)) / Math.max(1, bRect.height / 2);
+                hoveredButton.style.setProperty('--btn-tx', `${(Math.max(-1, Math.min(1, bx)) * 5).toFixed(1)}px`);
+                hoveredButton.style.setProperty('--btn-ty', `${(Math.max(-1, Math.min(1, by)) * 3.5).toFixed(1)}px`);
+            }
+        };
+
+        listen(projectList, 'pointermove', event => {
+            if (event.pointerType !== 'mouse' || prefersReduced()) return;
+            lastPointer = { clientX: event.clientX, clientY: event.clientY, target: event.target };
+            if (!rafId) rafId = requestAnimationFrame(updatePointerEffects);
+        }, { passive: true });
+
+        listen(projectList, 'pointerleave', () => {
+            lastPointer = null;
+            if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+            resetCardTilt(activeCard);
+            resetButtonMagnet(activeButton);
+            activeCard = null;
+            activeButton = null;
+            projectList.querySelectorAll('.project-item').forEach(card => {
+                card.style.setProperty('--border-glow-opacity', '0');
+            });
+        });
+
+        listen(projectList, 'pointerdown', event => {
+            const card = event.target?.closest?.('.project-item');
+            if (!card) return;
+            pressedCard = card;
+            if (prefersReduced()) return;
+            card.classList.add('is-pressed');
+            const rect = card.getBoundingClientRect();
+            const ripple = document.createElement('span');
+            ripple.className = 'project-ripple';
+            ripple.style.left = `${(event.clientX - rect.left).toFixed(1)}px`;
+            ripple.style.top = `${(event.clientY - rect.top).toFixed(1)}px`;
+            card.appendChild(ripple);
+            ripple.addEventListener('animationend', () => ripple.remove(), { once: true });
+        });
+
+        const clearPressed = () => {
+            if (pressedCard) {
+                pressedCard.classList.remove('is-pressed');
+                pressedCard = null;
+            }
+        };
+        listen(window, 'pointerup', clearPressed, { passive: true });
+        listen(window, 'pointercancel', clearPressed, { passive: true });
+
+        this.cardInteractionCleanup = () => {
+            if (rafId) cancelAnimationFrame(rafId);
+            listeners.forEach(remove => remove());
+        };
+    }
+
+    /**
+     * 首次滚动进入视口时的交错入场动效
+     */
+    setupCardReveal(projectList) {
+        this.revealObserver?.disconnect();
+        this.revealObserver = null;
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches || typeof IntersectionObserver === 'undefined') {
+            return;
+        }
+        const cards = [...projectList.querySelectorAll('.project-item:not([hidden])')];
+        cards.forEach(card => card.classList.add('is-reveal-pending'));
+
+        let batchIndex = 0;
+        let resetTimer = 0;
+        this.revealObserver = new IntersectionObserver(entries => {
+            for (const entry of entries) {
+                if (!entry.isIntersecting) continue;
+                const card = entry.target;
+                this.revealObserver.unobserve(card);
+                card.style.setProperty('--reveal-delay', `${Math.min(batchIndex, 5) * 55}ms`);
+                batchIndex++;
+                card.classList.remove('is-reveal-pending');
+                card.classList.add('is-revealed');
+                card.addEventListener('animationend', () => {
+                    card.classList.remove('is-revealed');
+                    card.style.removeProperty('--reveal-delay');
+                }, { once: true });
+                clearTimeout(resetTimer);
+                resetTimer = setTimeout(() => { batchIndex = 0; }, 160);
+            }
+        }, { threshold: 0.08, rootMargin: '0px 0px -24px 0px' });
+
+        cards.forEach(card => this.revealObserver.observe(card));
     }
 
     openRandomProject() {
@@ -181,6 +358,12 @@ class ProjectDisplayController {
             if (animation.id === 'project-filter') animation.cancel();
         }
         for (const card of cards) {
+            this.revealObserver?.unobserve(card);
+            card.classList.remove('is-reveal-pending', 'is-revealed', 'is-tilting', 'is-pressed');
+            card.style.removeProperty('--reveal-delay');
+            card.style.setProperty('--rx', '0deg');
+            card.style.setProperty('--ry', '0deg');
+            card.style.setProperty('--border-glow-opacity', '0');
             card.hidden = !matchesType(card);
         }
         if (!animate) return;

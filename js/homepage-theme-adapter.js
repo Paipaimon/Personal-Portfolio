@@ -55,43 +55,20 @@ class HomepageThemeAdapter {
     }
     
     /**
-     * Update project cards styling with enhanced backgrounds for transparency
+     * Update project cards styling via CSS variables so interactive hover/3D effects stay unobstructed
      */
     updateProjectCards(themeConfig) {
         const projectItems = document.querySelectorAll('.project-item');
         const homepageTheme = themeConfig.homepage;
         
         projectItems.forEach(item => {
-            // Enhanced background for better readability on transparent container
             item.style.setProperty('--item-bg', homepageTheme.cardBg);
             item.style.setProperty('--item-border', homepageTheme.cardBorder);
             item.style.setProperty('--item-shadow', homepageTheme.shadowColor);
-            
-            // Ensure solid background for project cards
-            item.style.background = homepageTheme.cardBg;
-            item.style.border = `1px solid ${homepageTheme.cardBorder}`;
-            item.style.boxShadow = `0 8px 32px ${homepageTheme.shadowColor}`;
-            
-            // 确保项目卡片可以交互（覆盖container的pointer-events: none）
             item.style.pointerEvents = 'auto';
-            
-            // Update text colors within cards
-            const title = item.querySelector('.project-title');
-            const description = item.querySelector('.project-description');
-            const type = item.querySelector('.project-type');
-            
-            if (title) {
-                title.style.color = homepageTheme.textColor;
-            }
-            if (description) {
-                description.style.color = homepageTheme.textColor;
-            }
-            if (type) {
-                type.style.color = homepageTheme.accentColor;
-            }
         });
         
-        // Update project links and tags with theme colors
+        // Update project links, tags, and icons interaction state
         this.updateProjectLinks(homepageTheme);
         this.updateProjectTags(homepageTheme);
         this.updateProjectIcons(homepageTheme);
@@ -133,51 +110,30 @@ class HomepageThemeAdapter {
     }
     
     /**
-     * Update project links styling
+     * Update project links styling (driven by CSS custom properties)
      */
-    updateProjectLinks(homepageTheme) {
+    updateProjectLinks() {
         const projectLinks = document.querySelectorAll('.project-link');
-        
         projectLinks.forEach(link => {
-            // Apply theme-specific gradient
-            link.style.background = homepageTheme.linkBg;
-            link.style.boxShadow = `0 4px 15px ${homepageTheme.linkShadow}`;
-            
-            // Update hover effects
-            link.addEventListener('mouseenter', () => {
-                link.style.boxShadow = `0 8px 25px ${homepageTheme.linkShadow}`;
-            });
-            
-            link.addEventListener('mouseleave', () => {
-                link.style.boxShadow = `0 4px 15px ${homepageTheme.linkShadow}`;
-            });
+            link.style.pointerEvents = 'auto';
         });
     }
     
     /**
-     * Update project tags styling
+     * Update project tags styling (driven by CSS custom properties)
      */
-    updateProjectTags(homepageTheme) {
+    updateProjectTags() {
         const tags = document.querySelectorAll('.tag');
-        
         tags.forEach(tag => {
-            // Apply theme-specific background
-            tag.style.background = homepageTheme.linkBg;
-            tag.style.color = 'white';
+            tag.style.pointerEvents = 'auto';
         });
     }
     
     /**
-     * Update project icons styling
+     * Update project icons styling (driven by CSS custom properties)
      */
-    updateProjectIcons(homepageTheme) {
-        const icons = document.querySelectorAll('.project-icon');
-        
-        icons.forEach(icon => {
-            // Apply theme-specific gradient
-            icon.style.background = homepageTheme.linkBg;
-            icon.style.color = 'white';
-        });
+    updateProjectIcons() {
+        // Driven by --homepage-link-bg CSS variable
     }
     
     /**
@@ -502,48 +458,14 @@ class HomepageThemeAdapter {
         // Add transition styles to document head
         const transitionStyles = `
             <style id="theme-transitions">
-                /* Smooth transitions for theme changes */
-                *, *::before, *::after {
+                /* Smooth transitions for theme changes without hijacking card 3D transforms */
+                body, .header h1, .header p, .stat-number, .stat-label, .theme-indicator {
                     transition: 
                         background-color 0.5s cubic-bezier(0.4, 0, 0.2, 1),
                         color 0.5s cubic-bezier(0.4, 0, 0.2, 1),
                         border-color 0.5s cubic-bezier(0.4, 0, 0.2, 1),
                         box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1),
-                        background 0.5s cubic-bezier(0.4, 0, 0.2, 1),
-                        text-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
-                }
-                
-                /* Specific transitions for project cards */
-                .project-item {
-                    transition: 
-                        all 0.3s cubic-bezier(0.4, 0, 0.2, 1),
-                        background-color 0.5s cubic-bezier(0.4, 0, 0.2, 1) !important;
-                }
-                
-                /* Transitions for links and buttons */
-                .project-link, .tag, .project-icon {
-                    transition: 
-                        all 0.3s cubic-bezier(0.4, 0, 0.2, 1),
-                        background 0.5s cubic-bezier(0.4, 0, 0.2, 1) !important;
-                }
-                
-                /* Container transitions */
-                .container {
-                    transition: 
-                        background 0.5s cubic-bezier(0.4, 0, 0.2, 1),
-                        box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
-                }
-                
-                /* Header transitions */
-                .header h1, .header p {
-                    transition: 
-                        color 0.5s cubic-bezier(0.4, 0, 0.2, 1),
-                        text-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
-                }
-                
-                /* Stats transitions */
-                .stat-number, .stat-label {
-                    transition: color 0.5s cubic-bezier(0.4, 0, 0.2, 1) !important;
+                        text-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1);
                 }
             </style>
         `;
