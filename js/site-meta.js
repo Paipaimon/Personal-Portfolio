@@ -2,9 +2,9 @@
  * 全站站点元信息（标题、描述、图标）
  */
 const SITE_META = {
-    title: '个人电子垃圾 · Jlands',
+    title: '个人电子垃圾',
     shortTitle: '个人电子垃圾',
-    description: '探索创意与技术的结合 — Jlands 个人作品集与小项目集合',
+    description: '探索创意与技术的结合 — 个人作品集与小项目集合',
     themeColor: '#667eea',
     icons: {
         svg: 'favicon.svg',

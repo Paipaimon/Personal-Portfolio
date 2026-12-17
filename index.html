@@ -4,12 +4,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>个人电子垃圾 · Jlands</title>
-    <meta name="description" content="探索创意与技术的结合 — Jlands 个人作品集与小项目集合">
+    <title>个人电子垃圾</title>
+    <meta name="description" content="探索创意与技术的结合 — 个人作品集与小项目集合">
     <meta name="theme-color" content="#667eea">
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
     <link rel="icon" href="assets/favicon.png" type="image/png" sizes="512x512">
-    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" sizes="180x180">
     <style>
         :root {
             /* Default theme values - will be overridden by ThemeManager */
@@ -1001,13 +1000,79 @@
             <span aria-hidden="true"><svg class="origin-arrow" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></span>
         </button>
 
+        <section id="canvas-life-panel" aria-label="康威生命游戏控制面板" hidden>
+            <div class="life-header">
+                <div class="life-title-group">
+                    <span class="life-title">康威生命游戏</span>
+                    <span id="life-stats" class="life-stats" role="status">第 0 代 · 0 细胞</span>
+                </div>
+                <button id="life-collapse" type="button" class="life-collapse-btn" aria-expanded="true">收起</button>
+            </div>
+            <div class="life-body">
+                <div class="life-actions">
+                    <button id="life-toggle" type="button" class="life-btn life-btn-primary" aria-pressed="false" title="开始或暂停演化 (空格)">▶ 开始</button>
+                    <button id="life-step" type="button" class="life-btn" title="单步推进一代 (. / →)">⏭ 下一步</button>
+                    <div class="life-speed-group" role="group" aria-label="演化速度调节">
+                        <button id="life-slower" type="button" class="life-btn" title="降低演化速度">− 减速</button>
+                        <span id="life-speed" class="life-speed-readout" aria-live="polite">8/s</span>
+                        <button id="life-faster" type="button" class="life-btn" title="加快演化速度">+ 加速</button>
+                    </div>
+                    <button id="life-reset" type="button" class="life-btn life-btn-reset" title="清空所有细胞并重置">↻ 重置</button>
+                </div>
+                <div class="life-config">
+                    <div class="life-brushes" role="group" aria-label="绘制颜色选择">
+                        <span class="life-label">画笔</span>
+                        <button type="button" class="life-brush-btn" data-life-brush="0" aria-pressed="false" title="珊瑚红">
+                            <span class="life-swatch life-swatch-0" aria-hidden="true"></span>
+                            <span>红</span>
+                        </button>
+                        <button type="button" class="life-brush-btn" data-life-brush="1" aria-pressed="false" title="琥珀金">
+                            <span class="life-swatch life-swatch-1" aria-hidden="true"></span>
+                            <span>黄</span>
+                        </button>
+                        <button type="button" class="life-brush-btn" data-life-brush="2" aria-pressed="false" title="翡翠绿">
+                            <span class="life-swatch life-swatch-2" aria-hidden="true"></span>
+                            <span>绿</span>
+                        </button>
+                        <button type="button" class="life-brush-btn" data-life-brush="3" aria-pressed="false" title="蔚海蓝">
+                            <span class="life-swatch life-swatch-3" aria-hidden="true"></span>
+                            <span>蓝</span>
+                        </button>
+                        <button type="button" class="life-brush-btn" data-life-brush="random" aria-pressed="true" title="随机颜色">
+                            <span class="life-swatch life-swatch-random" aria-hidden="true"></span>
+                            <span>随机</span>
+                        </button>
+                    </div>
+                    <label class="life-rule-wrap">
+                        <span class="life-label">规则</span>
+                        <select id="life-rule-select" aria-label="生命游戏规则"></select>
+                    </label>
+                </div>
+                <p id="life-rule-desc" class="life-rule-desc"></p>
+                <div id="life-faction-bar" class="life-faction-bar" hidden>
+                    <div class="life-faction-track" aria-hidden="true">
+                        <span class="life-faction-seg life-swatch-0" data-faction-seg="0"></span>
+                        <span class="life-faction-seg life-swatch-1" data-faction-seg="1"></span>
+                        <span class="life-faction-seg life-swatch-2" data-faction-seg="2"></span>
+                        <span class="life-faction-seg life-swatch-3" data-faction-seg="3"></span>
+                    </div>
+                    <div class="life-faction-legend">
+                        <span><i class="life-dot life-swatch-0"></i><b data-faction-count="0">0</b></span>
+                        <span><i class="life-dot life-swatch-1"></i><b data-faction-count="1">0</b></span>
+                        <span><i class="life-dot life-swatch-2"></i><b data-faction-count="2">0</b></span>
+                        <span><i class="life-dot life-swatch-3"></i><b data-faction-count="3">0</b></span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
         <nav id="canvas-nav" aria-label="探索画布菜单" hidden>
             <button type="button" data-canvas-view="profile">↖ 关于我</button>
             <button type="button" data-canvas-view="snake">↙ 贪吃蛇</button>
             <button type="button" data-canvas-view="tetris">↗ 俄罗斯方块</button>
             <button type="button" data-canvas-view="overview">全景</button>
             <button id="canvas-exit" type="button" data-canvas-view="default">返回首页</button>
-            <span>拖动平移 · 滚轮 / 双指缩放</span>
+            <span>左键拖动绘制 / 擦除 · 中键拖动平移 · 滚轮 / 双指缩放 · 空格开始/暂停</span>
         </nav>
 
         <section id="canvas-profile" aria-labelledby="canvas-profile-title" hidden>
@@ -1099,6 +1164,7 @@
     <script src="js/theme-config.js"></script>
     <script src="js/theme-manager.js"></script>
     <script src="js/canvas-games.js"></script>
+    <script src="js/canvas-life.js"></script>
     <script src="js/profile-config.js"></script>
     <script src="js/canvas-profile.js"></script>
     <script src="js/canvas-background-controller.js"></script>

@@ -27,7 +27,8 @@ body { touch-action: pan-y; }
 #canvas-world-ui [hidden] { display: none !important; }
 
 #canvas-world-ui button,
-#canvas-world-ui input {
+#canvas-world-ui input,
+#canvas-world-ui select {
     font: inherit;
     color: inherit;
     pointer-events: auto;
@@ -38,7 +39,8 @@ body { touch-action: pan-y; }
 #canvas-explore:focus-visible,
 #canvas-world-ui button:focus-visible,
 #canvas-world-ui a:focus-visible,
-#canvas-world-ui input:focus-visible {
+#canvas-world-ui input:focus-visible,
+#canvas-world-ui select:focus-visible {
     outline: 2px solid var(--canvas-highlight-color);
     outline-offset: 4px;
 }
@@ -134,6 +136,255 @@ body { touch-action: pan-y; }
 }
 #canvas-nav button:hover, #canvas-nav button[aria-pressed="true"] { border-color: var(--canvas-axis-color); }
 #canvas-nav > span { width: 100%; text-align: center; opacity: .6; font-size: 10px; }
+
+/* Exploration mode: Conway's Game of Life toolbar */
+#canvas-life-panel {
+    position: fixed;
+    top: max(18px, env(safe-area-inset-top));
+    left: 20px;
+    z-index: 2;
+    width: max-content;
+    max-width: min(560px, calc(100vw - 210px));
+    padding: 10px 12px;
+    border: 1px solid var(--canvas-axis-color);
+    background: color-mix(in srgb, var(--canvas-bg-color) 92%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: var(--homepage-text-color);
+    pointer-events: auto;
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+#canvas-life-panel.is-collapsed .life-body { display: none; }
+
+.life-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.life-title-group {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+}
+
+.life-title {
+    font-weight: 650;
+    letter-spacing: 0.04em;
+    color: var(--canvas-highlight-color);
+}
+
+.life-stats {
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    opacity: .72;
+}
+
+.life-collapse-btn {
+    padding: 3px 8px;
+    border: 1px solid var(--canvas-axis-color);
+    background: transparent;
+    font-size: 11px;
+    opacity: .8;
+}
+.life-collapse-btn:hover { opacity: 1; background: color-mix(in srgb, var(--canvas-highlight-color) 10%, transparent); }
+
+.life-body {
+    margin-top: 9px;
+    padding-top: 9px;
+    border-top: 1px solid var(--canvas-line-color);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.life-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.life-btn {
+    padding: 5px 10px;
+    border: 1px solid var(--canvas-axis-color);
+    background: transparent;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.life-btn:enabled:hover {
+    background: color-mix(in srgb, var(--canvas-highlight-color) 12%, transparent);
+    border-color: var(--canvas-highlight-color);
+}
+
+.life-btn:disabled {
+    opacity: .38;
+    cursor: not-allowed;
+}
+
+.life-btn-primary[aria-pressed="true"] {
+    background: var(--canvas-highlight-color);
+    color: var(--canvas-bg-color);
+    border-color: var(--canvas-highlight-color);
+    font-weight: 600;
+}
+
+.life-btn-reset { color: var(--canvas-highlight-color); }
+
+.life-speed-group {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--canvas-axis-color);
+}
+
+.life-speed-group .life-btn {
+    border: 0;
+    padding: 5px 8px;
+}
+
+.life-speed-readout {
+    min-width: 42px;
+    padding: 0 6px;
+    text-align: center;
+    font-family: ui-monospace, monospace;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    border-left: 1px solid var(--canvas-line-color);
+    border-right: 1px solid var(--canvas-line-color);
+}
+
+.life-config {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+}
+
+.life-brushes {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+
+.life-label {
+    font-size: 11px;
+    opacity: .68;
+    white-space: nowrap;
+}
+
+.life-brush-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 8px;
+    border: 1px solid var(--canvas-line-color);
+    background: transparent;
+    font-size: 11px;
+}
+
+.life-brush-btn:hover {
+    border-color: var(--canvas-axis-color);
+}
+
+.life-brush-btn[aria-pressed="true"] {
+    border-color: var(--canvas-highlight-color);
+    background: color-mix(in srgb, var(--canvas-highlight-color) 12%, transparent);
+    font-weight: 600;
+}
+
+.life-swatch {
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    flex: none;
+}
+
+.life-swatch-0 { background: #ef4444; }
+.life-swatch-1 { background: #f59e0b; }
+.life-swatch-2 { background: #10b981; }
+.life-swatch-3 { background: #0ea5e9; }
+.life-swatch-random {
+    background: conic-gradient(#ef4444 0 90deg, #f59e0b 90deg 180deg, #10b981 180deg 270deg, #0ea5e9 270deg 360deg);
+}
+
+.life-rule-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1 1 180px;
+    min-width: 180px;
+}
+
+#life-rule-select {
+    flex: 1;
+    min-width: 0;
+    padding: 4px 8px;
+    border: 1px solid var(--canvas-axis-color);
+    background: var(--canvas-bg-color);
+    color: var(--homepage-text-color);
+    font-size: 12px;
+    cursor: pointer;
+}
+
+#life-rule-select option {
+    background: var(--canvas-bg-color);
+    color: var(--homepage-text-color);
+}
+
+.life-rule-desc {
+    margin: 0;
+    font-size: 11px;
+    opacity: .72;
+}
+
+.life-faction-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.life-faction-track {
+    flex: 1;
+    height: 6px;
+    display: flex;
+    overflow: hidden;
+    background: var(--canvas-line-color);
+}
+
+.life-faction-seg {
+    height: 100%;
+    transition: width .16s ease !important;
+}
+
+.life-faction-legend {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: ui-monospace, monospace;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+
+.life-faction-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+}
+
+.life-faction-legend b { font-weight: 600; }
+
+.life-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+}
+
 body.canvas-exploring #homepage-content,
 body.canvas-section-open #homepage-content { visibility: hidden; }
 body.canvas-exploring { overflow-y: hidden; touch-action: none; }
@@ -321,6 +572,18 @@ body.canvas-exploring { overflow-y: hidden; touch-action: none; }
 }
 
 /* Compensate for the world camera fitting full boards on narrow screens. */
+@media (max-width: 680px) {
+    #canvas-life-panel {
+        top: 64px;
+        left: 10px;
+        right: 10px;
+        width: auto;
+        max-width: none;
+        padding: 8px 10px;
+    }
+    .life-btn { padding: 5px 8px; font-size: 11px; }
+}
+
 @media (max-width: 600px) {
     body:not(.canvas-exploring) #canvas-profile { width: calc(100vw - 48px); }
     #canvas-profile-title { font-size: 32px; line-height: 38px; }

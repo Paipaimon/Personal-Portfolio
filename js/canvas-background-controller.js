@@ -7,7 +7,7 @@ class CanvasBackgroundController {
         this.state = {
             width: 0, height: 0, offsetX: 0, offsetY: 0, scale: 1,
             isDragging: false, hasMouse: false, hoverX: 0, hoverY: 0,
-            erasableBlocks: [], maxErasableBlocks: 400, frameCount: 0, fps: 60
+            erasableBlocks: [], maxErasableBlocks: Infinity, frameCount: 0, fps: 60
         };
         // Grid-cell bounds, independent of viewport size or camera position.
         const profile = { x: -12, y: -11, w: 10, h: 9 };
@@ -20,6 +20,8 @@ class CanvasBackgroundController {
         };
         this.snake = new CanvasGames.AutoSnake();
         this.tetris = new CanvasGames.AutoTetris();
+        this.life = typeof CanvasLife !== 'undefined' ? new CanvasLife.ConwayLife() : null;
+        this.lifeStroke = null;
         this.effects = [];
         this.defaultView = true;
         this.exploring = false;
@@ -43,10 +45,12 @@ class CanvasBackgroundController {
         this.tetrisLink = document.getElementById('canvas-tetris-link');
         this.exploreButton = document.getElementById('canvas-explore');
         this.nav = document.getElementById('canvas-nav');
+        this.lifePanel = document.getElementById('canvas-life-panel');
         this.profile = document.getElementById('canvas-profile');
         this.snakeControls = document.getElementById('canvas-snake-controls');
         this.tetrisControls = document.getElementById('canvas-tetris-controls');
         CanvasProfile.render(this.profile, window.PORTFOLIO_PROFILE);
+        this.setupLifeControls();
         this.listen(document.getElementById('homepage-content'), 'dragstart', event => event.preventDefault());
         this.listen(this.entry, 'click', () => this.focusRegion('profile'));
         this.listen(this.exploreButton, 'click', () => this.enterExploration());
@@ -56,6 +60,9 @@ class CanvasBackgroundController {
         document.querySelectorAll('[data-canvas-reset]').forEach(button => {
             this.listen(button, 'click', () => this.resetGame(button.dataset.canvasReset));
         });
+        // Prevent browser middle-click autoscroll icon when panning with middle mouse button.
+        this.listen(this.canvas, 'mousedown', event => { if (event.button === 1) event.preventDefault(); });
+        this.listen(this.canvas, 'auxclick', event => { if (event.button === 1) event.preventDefault(); });
         this.listen(this.canvas, 'pointerdown', event => this.pointerDown(event));
         this.listen(this.canvas, 'pointermove', event => this.pointerMove(event));
         this.listen(this.canvas, 'pointerup', event => this.pointerUp(event));
@@ -72,8 +79,20 @@ class CanvasBackgroundController {
             this.zoomAt(event.clientX, event.clientY, this.state.scale * Math.exp(-event.deltaY * 0.001));
         }, { passive: false });
         this.listen(window, 'keydown', event => {
-            if (event.target.closest('input, textarea, [contenteditable="true"]')) return;
-            if (event.key === 'Escape') this.focusRegion('default');
+            if (event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+            if (event.key === 'Escape') { this.focusRegion('default'); return; }
+            if (this.exploring && this.life && !event.ctrlKey && !event.metaKey && !event.altKey) {
+                if (event.code === 'Space' && !event.target.closest('button, a')) {
+                    event.preventDefault();
+                    this.life.toggleRunning();
+                    this.syncLifeUI();
+                } else if (event.key === '.' || event.key === 'ArrowRight') {
+                    event.preventDefault();
+                    this.life.step();
+                    this.syncLifeStats();
+                    this.draw();
+                }
+            }
         });
         // Ctrl-wheel must not bypass the normal-view canvas zoom lock.
         this.listen(window, 'wheel', event => {
@@ -139,11 +158,146 @@ class CanvasBackgroundController {
         return seed;
     }
 
+    setupLifeControls() {
+        if (!this.lifePanel || !this.life) return;
+        this.lifeUi = {
+            toggleBtn: document.getElementById('life-toggle'),
+            stepBtn: document.getElementById('life-step'),
+            slowerBtn: document.getElementById('life-slower'),
+            fasterBtn: document.getElementById('life-faster'),
+            resetBtn: document.getElementById('life-reset'),
+            speedLabel: document.getElementById('life-speed'),
+            statsLabel: document.getElementById('life-stats'),
+            ruleSelect: document.getElementById('life-rule-select'),
+            ruleDesc: document.getElementById('life-rule-desc'),
+            factionBar: document.getElementById('life-faction-bar'),
+            factionSegments: [...document.querySelectorAll('[data-faction-seg]')],
+            factionCounts: [...document.querySelectorAll('[data-faction-count]')],
+            brushButtons: [...this.lifePanel.querySelectorAll('[data-life-brush]')],
+            collapseBtn: document.getElementById('life-collapse')
+        };
+
+        if (this.lifeUi.ruleSelect) {
+            this.lifeUi.ruleSelect.replaceChildren(...CanvasLife.LIFE_RULES.map(rule => {
+                const option = document.createElement('option');
+                option.value = rule.id;
+                option.textContent = rule.name;
+                return option;
+            }));
+            this.lifeUi.ruleSelect.value = this.life.ruleId;
+            this.listen(this.lifeUi.ruleSelect, 'change', event => {
+                this.life.setRule(event.target.value);
+                this.syncLifeUI();
+            });
+        }
+
+        this.lifeUi.brushButtons.forEach(button => {
+            this.listen(button, 'click', () => {
+                this.life.setBrush(button.dataset.lifeBrush);
+                this.syncLifeUI();
+            });
+        });
+
+        if (this.lifeUi.toggleBtn) {
+            this.listen(this.lifeUi.toggleBtn, 'click', () => {
+                this.life.toggleRunning();
+                this.syncLifeUI();
+            });
+        }
+        if (this.lifeUi.stepBtn) {
+            this.listen(this.lifeUi.stepBtn, 'click', () => {
+                this.life.step();
+                this.syncLifeStats();
+                this.draw();
+            });
+        }
+        if (this.lifeUi.slowerBtn) {
+            this.listen(this.lifeUi.slowerBtn, 'click', () => {
+                this.life.slower();
+                this.syncLifeUI();
+            });
+        }
+        if (this.lifeUi.fasterBtn) {
+            this.listen(this.lifeUi.fasterBtn, 'click', () => {
+                this.life.faster();
+                this.syncLifeUI();
+            });
+        }
+        if (this.lifeUi.resetBtn) {
+            this.listen(this.lifeUi.resetBtn, 'click', () => {
+                this.life.reset();
+                this.syncLifeUI();
+                this.draw();
+            });
+        }
+        if (this.lifeUi.collapseBtn) {
+            this.listen(this.lifeUi.collapseBtn, 'click', () => {
+                const collapsed = this.lifePanel.classList.toggle('is-collapsed');
+                this.lifeUi.collapseBtn.setAttribute('aria-expanded', String(!collapsed));
+                this.lifeUi.collapseBtn.textContent = collapsed ? '展开' : '收起';
+            });
+        }
+
+        this.syncLifeUI();
+    }
+
+    syncLifeUI() {
+        if (!this.lifeUi || !this.life) return;
+        const { toggleBtn, slowerBtn, fasterBtn, speedLabel, ruleSelect, ruleDesc, brushButtons } = this.lifeUi;
+        if (toggleBtn) {
+            toggleBtn.textContent = this.life.running ? '⏸ 暂停' : '▶ 开始';
+            toggleBtn.setAttribute('aria-pressed', String(this.life.running));
+        }
+        if (speedLabel) speedLabel.textContent = `${this.life.speed}/s`;
+        if (slowerBtn) slowerBtn.disabled = this.life.speedIndex <= 0;
+        if (fasterBtn) fasterBtn.disabled = this.life.speedIndex >= CanvasLife.SPEED_STEPS.length - 1;
+        if (ruleSelect && ruleSelect.value !== this.life.ruleId) ruleSelect.value = this.life.ruleId;
+        if (ruleDesc) ruleDesc.textContent = this.life.rule.description;
+        const currentBrush = String(this.life.brush);
+        brushButtons.forEach(btn => {
+            btn.setAttribute('aria-pressed', String(btn.dataset.lifeBrush === currentBrush));
+        });
+        this.syncLifeStats();
+    }
+
+    syncLifeStats() {
+        if (!this.lifeUi || !this.life) return;
+        const total = this.life.cellCount;
+        if (this.lifeUi.statsLabel) {
+            this.lifeUi.statsLabel.textContent = `第 ${this.life.generation} 代 · ${total} 细胞`;
+        }
+        if (this.lifeUi.factionBar) {
+            const showFactions = this.life.ruleId === 'factions' || total > 0;
+            this.lifeUi.factionBar.hidden = !showFactions;
+            if (showFactions) {
+                const counts = this.life.colorCounts;
+                this.lifeUi.factionSegments.forEach(seg => {
+                    const idx = Number(seg.dataset.factionSeg);
+                    const pct = total > 0 ? (counts[idx] / total) * 100 : 25;
+                    seg.style.width = `${pct.toFixed(1)}%`;
+                });
+                this.lifeUi.factionCounts.forEach(el => {
+                    const idx = Number(el.dataset.factionCount);
+                    el.textContent = String(counts[idx] || 0);
+                });
+            }
+        }
+    }
+
     setExploration(enabled) {
         this.exploring = enabled;
         document.body.classList.toggle('canvas-exploring', enabled);
         this.nav.hidden = !enabled;
         this.exploreButton.hidden = enabled;
+        if (this.lifePanel) this.lifePanel.hidden = !enabled;
+        if (enabled) {
+            this.state.erasableBlocks = [];
+            this.syncLifeUI();
+        } else {
+            this.lifeStroke = null;
+            this.life?.setRunning(false);
+            this.syncLifeUI();
+        }
     }
 
     resetGame(name) {
@@ -186,6 +340,7 @@ class CanvasBackgroundController {
 
     focusRegion(name) {
         this.gesture = null;
+        this.lifeStroke = null;
         this.pinch = null;
         this.state.isDragging = this.state.hasMouse = false;
         const captured = [...this.pointers.keys()];
@@ -246,7 +401,7 @@ class CanvasBackgroundController {
         if (!this.exploring) return false;
         const old = this.state.scale;
         this.defaultView = false;
-        this.state.scale = Math.max(0.15, Math.min(2, scale));
+        this.state.scale = Math.max(0.08, Math.min(3, scale));
         const factor = this.state.scale / old;
         this.state.offsetX = x - (x - this.state.offsetX) * factor;
         this.state.offsetY = y - (y - this.state.offsetY) * factor;
@@ -267,12 +422,31 @@ class CanvasBackgroundController {
         this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
         if (this.pointers.size === 2) {
             this.gesture = null;
+            this.lifeStroke = null;
             this.pinch = this.pinchMetrics();
             return;
         }
         if (this.pointers.size > 2) return;
-        this.gesture = { x: event.clientX, y: event.clientY, lastX: event.clientX, lastY: event.clientY, moved: false };
-        this.state.isDragging = true;
+
+        if (this.exploring && this.life && event.button === 0) {
+            const { gridX, gridY } = this.getGridFromScreen(event.clientX, event.clientY);
+            const isOrigin = (gridX === 0 || gridX === -1) && (gridY === 0 || gridY === -1);
+            const gameCell = this.getGameCellAtGrid(gridX, gridY);
+            if (!isOrigin && !gameCell) {
+                const mode = this.life.hasCell(gridX, gridY) ? 'erase' : 'draw';
+                const paintedKeys = new Set();
+                this.lifeStroke = { pointerId: event.pointerId, mode, lastX: gridX, lastY: gridY, paintedKeys };
+                this.life.paintLine(gridX, gridY, gridX, gridY, mode, paintedKeys);
+                this.syncLifeStats();
+                this.draw();
+                this.updateCursor(event.clientX, event.clientY);
+                return;
+            }
+        }
+
+        this.gesture = { button: event.button, x: event.clientX, y: event.clientY, lastX: event.clientX, lastY: event.clientY, moved: false };
+        this.state.isDragging = !this.exploring || event.button === 1;
+        this.updateCursor(event.clientX, event.clientY);
     }
 
     pinchMetrics() {
@@ -299,10 +473,23 @@ class CanvasBackgroundController {
             this.pinch = next;
             return;
         }
+        if (this.lifeStroke && this.lifeStroke.pointerId === event.pointerId) {
+            const { gridX, gridY } = this.getGridFromScreen(event.clientX, event.clientY);
+            if (gridX !== this.lifeStroke.lastX || gridY !== this.lifeStroke.lastY) {
+                this.life.paintLine(this.lifeStroke.lastX, this.lifeStroke.lastY, gridX, gridY, this.lifeStroke.mode, this.lifeStroke.paintedKeys);
+                this.lifeStroke.lastX = gridX;
+                this.lifeStroke.lastY = gridY;
+                this.syncLifeStats();
+                this.draw();
+            }
+            this.updateCursor(event.clientX, event.clientY);
+            return;
+        }
         const g = this.gesture;
         if (g && this.pointers.has(event.pointerId)) {
             if (Math.hypot(event.clientX - g.x, event.clientY - g.y) > 4) g.moved = true;
-            if (g.moved) {
+            const canPan = !this.exploring || g.button === 1;
+            if (g.moved && canPan) {
                 this.defaultView = false;
                 this.state.offsetX += event.clientX - g.lastX;
                 this.state.offsetY += event.clientY - g.lastY;
@@ -310,14 +497,17 @@ class CanvasBackgroundController {
             }
             g.lastX = event.clientX;
             g.lastY = event.clientY;
-        } else if (!this.pointers.size && event.target === this.canvas) this.generateInteractiveBlocks(event.clientX, event.clientY);
+        } else if (!this.pointers.size && !this.exploring && event.target === this.canvas) this.generateInteractiveBlocks(event.clientX, event.clientY);
         this.updateCursor(event.clientX, event.clientY);
     }
 
     pointerUp(event, cancelled = false) {
         if (!this.pointers.has(event.pointerId)) return;
+        if (this.lifeStroke && this.lifeStroke.pointerId === event.pointerId) {
+            this.lifeStroke = null;
+        }
         const g = this.gesture;
-        if (!cancelled && g && !g.moved) this.clickAt(event.clientX, event.clientY);
+        if (!cancelled && g && !g.moved && g.button === 0) this.clickAt(event.clientX, event.clientY);
         this.pointers.delete(event.pointerId);
         this.gesture = null;
         this.pinch = null;
@@ -326,7 +516,7 @@ class CanvasBackgroundController {
         // After a pinch, the remaining finger continues panning without a jump.
         if (this.pointers.size === 1) {
             const remaining = [...this.pointers.values()][0];
-            this.gesture = { x: remaining.x, y: remaining.y, lastX: remaining.x, lastY: remaining.y, moved: true };
+            this.gesture = { button: 1, x: remaining.x, y: remaining.y, lastX: remaining.x, lastY: remaining.y, moved: true };
             this.state.isDragging = true;
         }
         this.updateCursor(event.clientX, event.clientY);
@@ -345,8 +535,12 @@ class CanvasBackgroundController {
     }
 
     updateCursor(clientX, clientY) {
-        if (this.gesture) {
+        if (this.gesture && (!this.exploring || this.gesture.button === 1)) {
             this.canvas.style.cursor = 'grabbing';
+            return;
+        }
+        if (this.lifeStroke) {
+            this.canvas.style.cursor = 'crosshair';
             return;
         }
         const { gridX, gridY } = this.getGridFromScreen(clientX, clientY);
@@ -359,7 +553,11 @@ class CanvasBackgroundController {
             const interactive = cell.game === 'snake'
                 ? this.snake.canSetFood(cell.x, cell.y)
                 : this.tetris.canAddBlock(cell.x, cell.y);
-            this.canvas.style.cursor = interactive ? 'pointer' : 'grab';
+            this.canvas.style.cursor = interactive ? 'pointer' : (this.exploring ? 'default' : 'grab');
+            return;
+        }
+        if (this.exploring && this.life) {
+            this.canvas.style.cursor = 'crosshair';
             return;
         }
         const hitBlock = this.state.erasableBlocks.some(block => block.gridX === gridX && block.gridY === gridY && !block.isClicked);
@@ -446,14 +644,21 @@ class CanvasBackgroundController {
         ctx.translate(offsetX, offsetY);
         ctx.scale(scale, scale);
         const left = -offsetX / scale, top = -offsetY / scale;
+        const minGridX = Math.floor(left / 50);
+        const maxGridX = Math.ceil((left + width / scale) / 50);
+        const minGridY = Math.floor(top / 50);
+        const maxGridY = Math.ceil((top + height / scale) / 50);
         ctx.lineWidth = 1 / scale;
-        for (let x = Math.floor(left / 50); x <= (left + width / scale) / 50; x++) {
+        const drawMinorGrid = scale >= 0.22;
+        for (let x = minGridX; x <= maxGridX; x++) {
             if (x === 0 && this.defaultView) continue;
+            if (x !== 0 && !drawMinorGrid) continue;
             ctx.strokeStyle = x === 0 ? c.axisColor : c.lineColor;
             ctx.beginPath(); ctx.moveTo(x * 50, top); ctx.lineTo(x * 50, top + height / scale); ctx.stroke();
         }
-        for (let y = Math.floor(top / 50); y <= (top + height / scale) / 50; y++) {
+        for (let y = minGridY; y <= maxGridY; y++) {
             if (y === 0 && this.defaultView) continue;
+            if (y !== 0 && !drawMinorGrid) continue;
             ctx.strokeStyle = y === 0 ? c.axisColor : c.lineColor;
             ctx.beginPath(); ctx.moveTo(left, y * 50); ctx.lineTo(left + width / scale, y * 50); ctx.stroke();
         }
@@ -464,6 +669,9 @@ class CanvasBackgroundController {
             ctx.fillRect(block.gridX * 50 + inset, block.gridY * 50 + inset, 50 - inset * 2, 50 - inset * 2);
         });
         ctx.globalAlpha = 1;
+        if (this.exploring && this.life && this.life.cellCount > 0) {
+            this.drawLifeCells(ctx, minGridX, maxGridX, minGridY, maxGridY, scale);
+        }
         this.drawRegion('profile', '01 / 关于我', '关于我 · 媒体与联系', theme);
         this.drawRegion('tetris', '02 / 自动俄罗斯方块', `10 × 16 · 已消除 ${this.tetris.lines} 行 · 点击相邻空格添块`, theme, '可交互');
         this.drawRegion('snake', '03 / 自动贪吃蛇', `${this.snake.size} × ${this.snake.size} · 得分 ${this.snake.score} · 点击空格移动食物`, theme, '可交互');
@@ -569,6 +777,30 @@ class CanvasBackgroundController {
                 ctx.moveTo(cx, cy - 6); ctx.lineTo(cx, cy + 6);
                 ctx.stroke();
                 ctx.globalAlpha = 1;
+            } else if (this.exploring && this.life && !((cell.gridX === 0 || cell.gridX === -1) && (cell.gridY === 0 || cell.gridY === -1)) && !gameCell) {
+                const exists = this.life.hasCell(cell.gridX, cell.gridY);
+                if (exists) {
+                    ctx.save();
+                    ctx.strokeStyle = c.highlightColor;
+                    ctx.globalAlpha = 0.85;
+                    ctx.lineWidth = Math.max(1.5, 2 / scale);
+                    ctx.setLineDash([5 / Math.max(0.4, scale), 4 / Math.max(0.4, scale)]);
+                    ctx.strokeRect(cell.gridX * 50 + 3, cell.gridY * 50 + 3, 44, 44);
+                    ctx.restore();
+                } else if (this.life.brush === 'random') {
+                    const colors = CanvasLife.LIFE_COLORS;
+                    ctx.globalAlpha = 0.45;
+                    ctx.fillStyle = colors[0].hex; ctx.fillRect(cell.gridX * 50 + 4, cell.gridY * 50 + 4, 21, 21);
+                    ctx.fillStyle = colors[1].hex; ctx.fillRect(cell.gridX * 50 + 25, cell.gridY * 50 + 4, 21, 21);
+                    ctx.fillStyle = colors[2].hex; ctx.fillRect(cell.gridX * 50 + 4, cell.gridY * 50 + 25, 21, 21);
+                    ctx.fillStyle = colors[3].hex; ctx.fillRect(cell.gridX * 50 + 25, cell.gridY * 50 + 25, 21, 21);
+                    ctx.globalAlpha = 1;
+                } else {
+                    ctx.fillStyle = CanvasLife.LIFE_COLORS[this.life.brush].hex;
+                    ctx.globalAlpha = 0.48;
+                    ctx.fillRect(cell.gridX * 50 + 3, cell.gridY * 50 + 3, 44, 44);
+                    ctx.globalAlpha = 1;
+                }
             } else {
                 ctx.fillStyle = c.highlightColor;
                 ctx.globalAlpha = c.highlightOpacity;
@@ -578,6 +810,42 @@ class CanvasBackgroundController {
         }
         ctx.restore();
         this.syncWorldElements();
+    }
+
+    drawLifeCells(ctx, minGridX, maxGridX, minGridY, maxGridY, scale) {
+        const buckets = [[], [], [], []];
+        const minX = minGridX - 1, maxX = maxGridX + 1;
+        const minY = minGridY - 1, maxY = maxGridY + 1;
+        for (const [key, color] of this.life.cells) {
+            const gx = CanvasLife.unpackX(key);
+            if (gx < minX || gx > maxX) continue;
+            const gy = CanvasLife.unpackY(key);
+            if (gy < minY || gy > maxY) continue;
+            buckets[color].push(gx, gy);
+        }
+        const pad = scale >= 0.45 ? 2 : (scale >= 0.2 ? 1 : 0);
+        const size = 50 - pad * 2;
+        for (let c = 0; c < 4; c++) {
+            const coords = buckets[c];
+            if (!coords.length) continue;
+            ctx.fillStyle = CanvasLife.LIFE_COLORS[c].hex;
+            ctx.globalAlpha = 0.92;
+            for (let i = 0; i < coords.length; i += 2) {
+                ctx.fillRect(coords[i] * 50 + pad, coords[i + 1] * 50 + pad, size, size);
+            }
+        }
+        if (scale >= 0.5) {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+            ctx.lineWidth = 1;
+            ctx.globalAlpha = 1;
+            for (let c = 0; c < 4; c++) {
+                const coords = buckets[c];
+                for (let i = 0; i < coords.length; i += 2) {
+                    ctx.strokeRect(coords[i] * 50 + 4.5, coords[i + 1] * 50 + 4.5, 41, 41);
+                }
+            }
+        }
+        ctx.globalAlpha = 1;
     }
 
     drawRegion(name, title, subtitle, theme, badge = '') {
@@ -652,6 +920,10 @@ class CanvasBackgroundController {
                 this.nextAgeCheck = time + 60000;
             }
             this.tetris.update(dt);
+            if (this.exploring && this.life) {
+                const stepped = this.life.update(dt);
+                if (stepped > 0) this.syncLifeStats();
+            }
             if (this.camera) {
                 const t = Math.min(1, (time - this.camera.start) / 550), eased = 1 - Math.pow(1 - t, 3);
                 for (const key of ['scale', 'offsetX', 'offsetY']) this.state[key] = this.camera.from[key] + (this.camera.target[key] - this.camera.from[key]) * eased;
