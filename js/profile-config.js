@@ -4,7 +4,7 @@
  * avatar 可填站内图片路径（如 assets/avatar.png）或 HTTPS 图片地址。
  * links 的 url 留空时不显示该图标；支持 https://、mailto:、tel:。
  * birthDate 使用 YYYY-MM-DD，年龄按上海时区的当前日期自动计算。
- * icon 可选 github / bilibili / netease / qq / mail / link / phone / wechat / video。
+ * icon 可选 github / bilibili / netease / qq（自动读取 ./assets/icons/ 图标）以及 mail / link / phone / wechat / video，或直接填站内图标路径。
  */
 (function (root) {
     'use strict';

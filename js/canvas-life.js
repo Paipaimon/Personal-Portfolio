@@ -34,17 +34,7 @@
             notation: 'B3/S23',
             bornMask: maskFromDigits([3]),
             surviveMask: maskFromDigits([2, 3]),
-            colorMode: 'random',
             description: '默认经典规则：所有颜色视为同种活细胞，新生细胞随机着色'
-        }),
-        Object.freeze({
-            id: 'factions',
-            name: '四色阵营 (B3/S23 · 多数决)',
-            notation: 'B3/S23 · 4色',
-            bornMask: maskFromDigits([3]),
-            surviveMask: maskFromDigits([2, 3]),
-            colorMode: 'majority',
-            description: '4 种颜色代表 4 大阵营，新生细胞按周围 3 个活邻居的多数色决定'
         }),
         Object.freeze({
             id: 'highlife',
@@ -52,7 +42,6 @@
             notation: 'B36/S23',
             bornMask: maskFromDigits([3, 6]),
             surviveMask: maskFromDigits([2, 3]),
-            colorMode: 'random',
             description: '存在自复制体，适合观察扩散与周期复制结构'
         }),
         Object.freeze({
@@ -61,7 +50,6 @@
             notation: 'B3678/S34678',
             bornMask: maskFromDigits([3, 6, 7, 8]),
             surviveMask: maskFromDigits([3, 4, 6, 7, 8]),
-            colorMode: 'random',
             description: '黑白正负对称生态，稠密区域也能形成稳定团块与飞船'
         }),
         Object.freeze({
@@ -70,7 +58,6 @@
             notation: 'B2/S',
             bornMask: maskFromDigits([2]),
             surviveMask: 0,
-            colorMode: 'random',
             description: '活细胞下代即逝、两邻即生，形成高速连锁晶体火花'
         }),
         Object.freeze({
@@ -79,7 +66,6 @@
             notation: 'B3/S12345',
             bornMask: maskFromDigits([3]),
             surviveMask: maskFromDigits([1, 2, 3, 4, 5]),
-            colorMode: 'random',
             description: '从任意小团块自动向外蔓生出复杂迷宫走廊'
         }),
         Object.freeze({
@@ -88,7 +74,6 @@
             notation: 'B1357/S1357',
             bornMask: maskFromDigits([1, 3, 5, 7]),
             surviveMask: maskFromDigits([1, 3, 5, 7]),
-            colorMode: 'random',
             description: '任意绘制的图案都会周期性地自我复制为对称分形阵列'
         })
     ]);
@@ -117,6 +102,7 @@
             this.random = random;
             this.cells = new Map();
             this.ruleId = 'classic';
+            this.factionMode = false;
             this.brush = 'random'; // 0 | 1 | 2 | 3 | 'random'
             this.running = false;
             this.generation = 0;
@@ -142,6 +128,16 @@
             if (!RULE_MAP.has(ruleId)) return false;
             this.ruleId = ruleId;
             return true;
+        }
+
+        setFactionMode(enabled) {
+            this.factionMode = Boolean(enabled);
+            return this.factionMode;
+        }
+
+        toggleFactionMode() {
+            this.factionMode = !this.factionMode;
+            return this.factionMode;
         }
 
         setBrush(brush) {
@@ -256,12 +252,34 @@
             this.elapsed = 0;
         }
 
+        loadCells(entries) {
+            this.cells.clear();
+            this.colorCounts = [0, 0, 0, 0];
+            if (!entries) return 0;
+            for (const entry of entries) {
+                const x = Array.isArray(entry) ? entry[0] : entry.x;
+                const y = Array.isArray(entry) ? entry[1] : entry.y;
+                const color = Array.isArray(entry) ? entry[2] : entry.color;
+                this.setCell(x, y, Number.isInteger(color) ? color : this.randomColorId());
+            }
+            return this.cells.size;
+        }
+
+        exportCells() {
+            const list = [];
+            for (const [key, color] of this.cells) {
+                list.push({ x: unpackX(key), y: unpackY(key), color });
+            }
+            return list;
+        }
+
         pickMajorityColor(packedCounts) {
             const c0 = packedCounts & 15;
             const c1 = (packedCounts >>> 4) & 15;
             const c2 = (packedCounts >>> 8) & 15;
             const c3 = (packedCounts >>> 12) & 15;
             const max = Math.max(c0, c1, c2, c3);
+            if (max === 0) return this.randomColorId();
             let tieCount = 0;
             let winner = 0;
             if (c0 === max) { winner = 0; tieCount++; }
@@ -269,7 +287,7 @@
             if (c2 === max) { if (++tieCount === 1) winner = 2; }
             if (c3 === max) { if (++tieCount === 1) winner = 3; }
             if (tieCount === 1) return winner;
-            // On an exact tie (e.g. 1-1-1 across 3 factions), pick uniformly among the tied top factions.
+            // On an exact tie among multiple factions, pick uniformly among the tied top factions.
             let pick = Math.floor(this.random() * tieCount);
             if (c0 === max && pick-- === 0) return 0;
             if (c1 === max && pick-- === 0) return 1;
@@ -285,7 +303,7 @@
             const rule = this.rule;
             const bornMask = rule.bornMask;
             const surviveMask = rule.surviveMask;
-            const useMajority = rule.colorMode === 'majority';
+            const useMajority = this.factionMode;
             const counts = this.neighborBuffer;
             counts.clear();
 

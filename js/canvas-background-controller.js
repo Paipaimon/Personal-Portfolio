@@ -22,6 +22,7 @@ class CanvasBackgroundController {
         this.tetris = new CanvasGames.AutoTetris();
         this.life = typeof CanvasLife !== 'undefined' ? new CanvasLife.ConwayLife() : null;
         this.lifeStroke = null;
+        this.erasableBlockIndex = new Map();
         this.effects = [];
         this.defaultView = true;
         this.exploring = false;
@@ -29,7 +30,8 @@ class CanvasBackgroundController {
         this.planRequest = 0;
         this.listeners = [];
         this.pointers = new Map();
-        this.onThemeChange = () => this.draw();
+        this.onThemeChange = () => { this.syncLifePalette(); this.draw(); };
+        this.onPackChange = () => { this.syncLifePalette(); this.draw(); };
         this.loop = this.loop.bind(this);
     }
 
@@ -106,6 +108,8 @@ class CanvasBackgroundController {
         }, { passive: false });
         this.listen(window, 'resize', () => this.resize());
         this.themeManager.onThemeChange(this.onThemeChange);
+        this.themeManager.onPackChange?.(this.onPackChange);
+        this.syncLifePalette();
         this.resize();
         this.running = true;
         const controller = this;
@@ -170,6 +174,7 @@ class CanvasBackgroundController {
             statsLabel: document.getElementById('life-stats'),
             ruleSelect: document.getElementById('life-rule-select'),
             ruleDesc: document.getElementById('life-rule-desc'),
+            factionToggle: document.getElementById('life-faction-toggle'),
             factionBar: document.getElementById('life-faction-bar'),
             factionSegments: [...document.querySelectorAll('[data-faction-seg]')],
             factionCounts: [...document.querySelectorAll('[data-faction-count]')],
@@ -187,6 +192,13 @@ class CanvasBackgroundController {
             this.lifeUi.ruleSelect.value = this.life.ruleId;
             this.listen(this.lifeUi.ruleSelect, 'change', event => {
                 this.life.setRule(event.target.value);
+                this.syncLifeUI();
+            });
+        }
+
+        if (this.lifeUi.factionToggle) {
+            this.listen(this.lifeUi.factionToggle, 'click', () => {
+                this.life.toggleFactionMode();
                 this.syncLifeUI();
             });
         }
@@ -238,12 +250,86 @@ class CanvasBackgroundController {
             });
         }
 
+        this.syncLifePalette();
         this.syncLifeUI();
+    }
+
+    getLifePalette() {
+        if (typeof this.themeManager.getPaletteColors === 'function') {
+            const palette = this.themeManager.getPaletteColors();
+            if (palette.length >= 4) return palette;
+        }
+        return CanvasLife.LIFE_COLORS;
+    }
+
+    colorLuminance(hex) {
+        if (typeof hex !== 'string') return 0.5;
+        const clean = hex.trim().replace('#', '');
+        if (clean.length !== 6) return 0.5;
+        const r = parseInt(clean.slice(0, 2), 16) / 255;
+        const g = parseInt(clean.slice(2, 4), 16) / 255;
+        const b = parseInt(clean.slice(4, 6), 16) / 255;
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+
+    needsContrastBorder(fillHex, bgHex) {
+        return Math.abs(this.colorLuminance(fillHex) - this.colorLuminance(bgHex)) < 0.16;
+    }
+
+    syncLifePalette() {
+        const palette = this.getLifePalette();
+        const root = document.documentElement;
+        palette.forEach((entry, idx) => {
+            root.style.setProperty(`--life-color-${idx}`, entry.hex);
+        });
+        if (!this.lifeUi) return;
+        this.lifeUi.brushButtons.forEach(btn => {
+            const brush = btn.dataset.lifeBrush;
+            if (brush === 'random') return;
+            const idx = Number(brush);
+            const entry = palette[idx];
+            if (!entry) return;
+            btn.title = `${entry.name}（主题色 ${idx + 1}）`;
+            const textSpan = btn.querySelector('span:last-child');
+            if (textSpan) textSpan.textContent = entry.shortName || entry.name;
+        });
+    }
+
+    blockCoordKey(gridX, gridY) {
+        return typeof CanvasLife !== 'undefined' ? CanvasLife.packCoord(gridX, gridY) : `${gridX},${gridY}`;
+    }
+
+    addErasableBlock(gridX, gridY, colorId) {
+        const keys = this.themeManager.getAvailableThemes();
+        const safeId = ((colorId % keys.length) + keys.length) % keys.length;
+        const key = this.blockCoordKey(gridX, gridY);
+        const existing = this.erasableBlockIndex.get(key);
+        const targetThemeKey = keys[safeId];
+        const blockColor = this.themeManager.getThemeConfig(targetThemeKey)?.canvas?.blockColor || '#ffffff';
+        if (existing) {
+            existing.colorId = safeId;
+            existing.targetThemeKey = targetThemeKey;
+            existing.blockColor = blockColor;
+            existing.isClicked = false;
+            existing.fadeProgress = 0;
+            return existing;
+        }
+        const block = { gridX, gridY, colorId: safeId, targetThemeKey, blockColor, isClicked: false, fadeProgress: 0 };
+        this.state.erasableBlocks.push(block);
+        this.erasableBlockIndex.set(key, block);
+        return block;
+    }
+
+    rebuildErasableBlockIndex() {
+        this.erasableBlockIndex.clear();
+        for (const block of this.state.erasableBlocks) {
+            this.erasableBlockIndex.set(this.blockCoordKey(block.gridX, block.gridY), block);
+        }
     }
 
     syncLifeUI() {
         if (!this.lifeUi || !this.life) return;
-        const { toggleBtn, slowerBtn, fasterBtn, speedLabel, ruleSelect, ruleDesc, brushButtons } = this.lifeUi;
+        const { toggleBtn, slowerBtn, fasterBtn, speedLabel, ruleSelect, ruleDesc, factionToggle, brushButtons } = this.lifeUi;
         if (toggleBtn) {
             toggleBtn.textContent = this.life.running ? '⏸ 暂停' : '▶ 开始';
             toggleBtn.setAttribute('aria-pressed', String(this.life.running));
@@ -252,7 +338,14 @@ class CanvasBackgroundController {
         if (slowerBtn) slowerBtn.disabled = this.life.speedIndex <= 0;
         if (fasterBtn) fasterBtn.disabled = this.life.speedIndex >= CanvasLife.SPEED_STEPS.length - 1;
         if (ruleSelect && ruleSelect.value !== this.life.ruleId) ruleSelect.value = this.life.ruleId;
-        if (ruleDesc) ruleDesc.textContent = this.life.rule.description;
+        if (factionToggle) {
+            factionToggle.setAttribute('aria-checked', String(this.life.factionMode));
+        }
+        if (ruleDesc) {
+            ruleDesc.textContent = this.life.factionMode
+                ? `${this.life.rule.notation} · 四色阵营已开启：新生细胞按周围活邻居的多数色决定`
+                : this.life.rule.description;
+        }
         const currentBrush = String(this.life.brush);
         brushButtons.forEach(btn => {
             btn.setAttribute('aria-pressed', String(btn.dataset.lifeBrush === currentBrush));
@@ -267,7 +360,7 @@ class CanvasBackgroundController {
             this.lifeUi.statsLabel.textContent = `第 ${this.life.generation} 代 · ${total} 细胞`;
         }
         if (this.lifeUi.factionBar) {
-            const showFactions = this.life.ruleId === 'factions' || total > 0;
+            const showFactions = this.life.factionMode || total > 0;
             this.lifeUi.factionBar.hidden = !showFactions;
             if (showFactions) {
                 const counts = this.life.colorCounts;
@@ -285,17 +378,44 @@ class CanvasBackgroundController {
     }
 
     setExploration(enabled) {
+        const wasExploring = this.exploring;
         this.exploring = enabled;
         document.body.classList.toggle('canvas-exploring', enabled);
         this.nav.hidden = !enabled;
         this.exploreButton.hidden = enabled;
         if (this.lifePanel) this.lifePanel.hidden = !enabled;
-        if (enabled) {
-            this.state.erasableBlocks = [];
+
+        if (enabled && !wasExploring) {
+            // Preserve all homepage blocks directly into Exploration Mode's Game of Life.
+            if (this.life) {
+                const keys = this.themeManager.getAvailableThemes();
+                const entries = [];
+                for (const block of this.state.erasableBlocks) {
+                    if (block.isClicked) continue;
+                    const color = Number.isInteger(block.colorId)
+                        ? block.colorId
+                        : Math.max(0, keys.indexOf(block.targetThemeKey));
+                    entries.push({ x: block.gridX, y: block.gridY, color });
+                }
+                this.life.loadCells(entries);
+                this.state.erasableBlocks = [];
+                this.erasableBlockIndex.clear();
+            }
+            this.syncLifePalette();
             this.syncLifeUI();
-        } else {
+        } else if (!enabled && wasExploring) {
+            // Pause Life and preserve all evolved/drawn cells back onto the homepage canvas.
             this.lifeStroke = null;
-            this.life?.setRunning(false);
+            if (this.life) {
+                this.life.setRunning(false);
+                this.state.erasableBlocks = [];
+                this.erasableBlockIndex.clear();
+                for (const [key, colorId] of this.life.cells) {
+                    this.addErasableBlock(CanvasLife.unpackX(key), CanvasLife.unpackY(key), colorId);
+                }
+                this.life.cells.clear();
+                this.life.colorCounts = [0, 0, 0, 0];
+            }
             this.syncLifeUI();
         }
     }
@@ -560,8 +680,8 @@ class CanvasBackgroundController {
             this.canvas.style.cursor = 'crosshair';
             return;
         }
-        const hitBlock = this.state.erasableBlocks.some(block => block.gridX === gridX && block.gridY === gridY && !block.isClicked);
-        this.canvas.style.cursor = hitBlock ? 'pointer' : 'grab';
+        const hitBlock = this.erasableBlockIndex.get(this.blockCoordKey(gridX, gridY));
+        this.canvas.style.cursor = (hitBlock && !hitBlock.isClicked) ? 'pointer' : 'grab';
     }
 
     pushEffect(effect) {
@@ -608,11 +728,13 @@ class CanvasBackgroundController {
             else this.handleTetrisClick(gameCell.x, gameCell.y);
             return;
         }
-        const hit = this.state.erasableBlocks.find(block => block.gridX === gridX && block.gridY === gridY && !block.isClicked);
-        if (hit) {
+        const hit = this.erasableBlockIndex.get(this.blockCoordKey(gridX, gridY));
+        if (hit && !hit.isClicked) {
             hit.isClicked = true;
             hit.fadeStartTime = performance.now();
-            if (this.onBlockClickCallback) this.onBlockClickCallback(hit.targetThemeKey);
+            const keys = this.themeManager.getAvailableThemes();
+            const themeKey = Number.isInteger(hit.colorId) ? (keys[hit.colorId] || hit.targetThemeKey) : hit.targetThemeKey;
+            if (this.onBlockClickCallback) this.onBlockClickCallback(themeKey);
         }
     }
 
@@ -628,10 +750,10 @@ class CanvasBackgroundController {
             const r = this.regions[name];
             return gridX >= r.x && gridX < r.x + r.w && gridY === r.y + r.h;
         })) return;
-        if (this.state.erasableBlocks.some(block => block.gridX === gridX && block.gridY === gridY)) return;
+        if (this.erasableBlockIndex.has(this.blockCoordKey(gridX, gridY))) return;
         const keys = this.themeManager.getAvailableThemes();
-        const targetThemeKey = keys[Math.floor(Math.random() * keys.length)];
-        this.state.erasableBlocks.push({ gridX, gridY, targetThemeKey, blockColor: this.themeManager.getThemeConfig(targetThemeKey).canvas.blockColor, isClicked: false, fadeProgress: 0 });
+        const colorId = Math.floor(Math.random() * keys.length);
+        this.addErasableBlock(gridX, gridY, colorId);
     }
 
     draw() {
@@ -662,15 +784,12 @@ class CanvasBackgroundController {
             ctx.strokeStyle = y === 0 ? c.axisColor : c.lineColor;
             ctx.beginPath(); ctx.moveTo(left, y * 50); ctx.lineTo(left + width / scale, y * 50); ctx.stroke();
         }
-        this.state.erasableBlocks.forEach(block => {
-            ctx.fillStyle = block.blockColor;
-            ctx.globalAlpha = 1 - block.fadeProgress;
-            const inset = 25 * block.fadeProgress;
-            ctx.fillRect(block.gridX * 50 + inset, block.gridY * 50 + inset, 50 - inset * 2, 50 - inset * 2);
-        });
+        if (!this.exploring && this.state.erasableBlocks.length > 0) {
+            this.drawErasableBlocks(ctx, minGridX, maxGridX, minGridY, maxGridY, scale, theme);
+        }
         ctx.globalAlpha = 1;
         if (this.exploring && this.life && this.life.cellCount > 0) {
-            this.drawLifeCells(ctx, minGridX, maxGridX, minGridY, maxGridY, scale);
+            this.drawLifeCells(ctx, minGridX, maxGridX, minGridY, maxGridY, scale, theme);
         }
         this.drawRegion('profile', '01 / 关于我', '关于我 · 媒体与联系', theme);
         this.drawRegion('tetris', '02 / 自动俄罗斯方块', `10 × 16 · 已消除 ${this.tetris.lines} 行 · 点击相邻空格添块`, theme, '可交互');
@@ -779,6 +898,7 @@ class CanvasBackgroundController {
                 ctx.globalAlpha = 1;
             } else if (this.exploring && this.life && !((cell.gridX === 0 || cell.gridX === -1) && (cell.gridY === 0 || cell.gridY === -1)) && !gameCell) {
                 const exists = this.life.hasCell(cell.gridX, cell.gridY);
+                const palette = this.getLifePalette();
                 if (exists) {
                     ctx.save();
                     ctx.strokeStyle = c.highlightColor;
@@ -788,17 +908,27 @@ class CanvasBackgroundController {
                     ctx.strokeRect(cell.gridX * 50 + 3, cell.gridY * 50 + 3, 44, 44);
                     ctx.restore();
                 } else if (this.life.brush === 'random') {
-                    const colors = CanvasLife.LIFE_COLORS;
-                    ctx.globalAlpha = 0.45;
-                    ctx.fillStyle = colors[0].hex; ctx.fillRect(cell.gridX * 50 + 4, cell.gridY * 50 + 4, 21, 21);
-                    ctx.fillStyle = colors[1].hex; ctx.fillRect(cell.gridX * 50 + 25, cell.gridY * 50 + 4, 21, 21);
-                    ctx.fillStyle = colors[2].hex; ctx.fillRect(cell.gridX * 50 + 4, cell.gridY * 50 + 25, 21, 21);
-                    ctx.fillStyle = colors[3].hex; ctx.fillRect(cell.gridX * 50 + 25, cell.gridY * 50 + 25, 21, 21);
+                    ctx.globalAlpha = 0.55;
+                    ctx.fillStyle = palette[0].hex; ctx.fillRect(cell.gridX * 50 + 4, cell.gridY * 50 + 4, 21, 21);
+                    ctx.fillStyle = palette[1].hex; ctx.fillRect(cell.gridX * 50 + 25, cell.gridY * 50 + 4, 21, 21);
+                    ctx.fillStyle = palette[2].hex; ctx.fillRect(cell.gridX * 50 + 4, cell.gridY * 50 + 25, 21, 21);
+                    ctx.fillStyle = palette[3].hex; ctx.fillRect(cell.gridX * 50 + 25, cell.gridY * 50 + 25, 21, 21);
+                    ctx.globalAlpha = 0.6;
+                    ctx.strokeStyle = c.axisColor;
+                    ctx.lineWidth = 1 / scale;
+                    ctx.strokeRect(cell.gridX * 50 + 4, cell.gridY * 50 + 4, 42, 42);
                     ctx.globalAlpha = 1;
                 } else {
-                    ctx.fillStyle = CanvasLife.LIFE_COLORS[this.life.brush].hex;
-                    ctx.globalAlpha = 0.48;
+                    const brushHex = palette[this.life.brush]?.hex || c.highlightColor;
+                    ctx.fillStyle = brushHex;
+                    ctx.globalAlpha = 0.55;
                     ctx.fillRect(cell.gridX * 50 + 3, cell.gridY * 50 + 3, 44, 44);
+                    if (this.needsContrastBorder(brushHex, c.bgColor)) {
+                        ctx.strokeStyle = c.axisColor;
+                        ctx.globalAlpha = 0.85;
+                        ctx.lineWidth = Math.max(1, 1.5 / scale);
+                        ctx.strokeRect(cell.gridX * 50 + 3, cell.gridY * 50 + 3, 44, 44);
+                    }
                     ctx.globalAlpha = 1;
                 }
             } else {
@@ -812,7 +942,62 @@ class CanvasBackgroundController {
         this.syncWorldElements();
     }
 
-    drawLifeCells(ctx, minGridX, maxGridX, minGridY, maxGridY, scale) {
+    drawErasableBlocks(ctx, minGridX, maxGridX, minGridY, maxGridY, scale, theme) {
+        const palette = this.getLifePalette();
+        const keys = this.themeManager.getAvailableThemes();
+        const bgHex = theme.canvas.bgColor;
+        const axisColor = theme.canvas.axisColor;
+        const buckets = [[], [], [], []];
+        const fading = [];
+        const minX = minGridX - 1, maxX = maxGridX + 1;
+        const minY = minGridY - 1, maxY = maxGridY + 1;
+
+        for (const block of this.state.erasableBlocks) {
+            if (block.gridX < minX || block.gridX > maxX || block.gridY < minY || block.gridY > maxY) continue;
+            const cid = Number.isInteger(block.colorId)
+                ? ((block.colorId % 4) + 4) % 4
+                : Math.max(0, keys.indexOf(block.targetThemeKey));
+            if (block.isClicked) {
+                fading.push({ block, hex: palette[cid]?.hex || block.blockColor });
+            } else {
+                buckets[cid].push(block.gridX, block.gridY);
+            }
+        }
+
+        const pad = scale >= 0.45 ? 1 : 0;
+        const size = 50 - pad * 2;
+        for (let c = 0; c < 4; c++) {
+            const coords = buckets[c];
+            if (!coords.length) continue;
+            const hex = palette[c]?.hex || '#ffffff';
+            ctx.fillStyle = hex;
+            ctx.globalAlpha = 1;
+            for (let i = 0; i < coords.length; i += 2) {
+                ctx.fillRect(coords[i] * 50 + pad, coords[i + 1] * 50 + pad, size, size);
+            }
+            if (scale >= 0.3 && this.needsContrastBorder(hex, bgHex)) {
+                ctx.strokeStyle = axisColor;
+                ctx.globalAlpha = 0.72;
+                ctx.lineWidth = Math.max(1, 1 / scale);
+                for (let i = 0; i < coords.length; i += 2) {
+                    ctx.strokeRect(coords[i] * 50 + pad + 0.5, coords[i + 1] * 50 + pad + 0.5, size - 1, size - 1);
+                }
+            }
+        }
+
+        for (const { block, hex } of fading) {
+            ctx.fillStyle = hex;
+            ctx.globalAlpha = 1 - block.fadeProgress;
+            const inset = 25 * block.fadeProgress;
+            ctx.fillRect(block.gridX * 50 + inset, block.gridY * 50 + inset, 50 - inset * 2, 50 - inset * 2);
+        }
+        ctx.globalAlpha = 1;
+    }
+
+    drawLifeCells(ctx, minGridX, maxGridX, minGridY, maxGridY, scale, theme) {
+        const palette = this.getLifePalette();
+        const bgHex = theme.canvas.bgColor;
+        const axisColor = theme.canvas.axisColor;
         const buckets = [[], [], [], []];
         const minX = minGridX - 1, maxX = maxGridX + 1;
         const minY = minGridY - 1, maxY = maxGridY + 1;
@@ -828,18 +1013,29 @@ class CanvasBackgroundController {
         for (let c = 0; c < 4; c++) {
             const coords = buckets[c];
             if (!coords.length) continue;
-            ctx.fillStyle = CanvasLife.LIFE_COLORS[c].hex;
-            ctx.globalAlpha = 0.92;
+            const hex = palette[c]?.hex || '#ffffff';
+            ctx.fillStyle = hex;
+            ctx.globalAlpha = 0.94;
             for (let i = 0; i < coords.length; i += 2) {
                 ctx.fillRect(coords[i] * 50 + pad, coords[i + 1] * 50 + pad, size, size);
             }
+            if (scale >= 0.28 && this.needsContrastBorder(hex, bgHex)) {
+                ctx.strokeStyle = axisColor;
+                ctx.globalAlpha = 0.82;
+                ctx.lineWidth = Math.max(1, 1.2 / scale);
+                for (let i = 0; i < coords.length; i += 2) {
+                    ctx.strokeRect(coords[i] * 50 + pad + 0.5, coords[i + 1] * 50 + pad + 0.5, size - 1, size - 1);
+                }
+            }
         }
         if (scale >= 0.5) {
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
             ctx.lineWidth = 1;
             ctx.globalAlpha = 1;
             for (let c = 0; c < 4; c++) {
                 const coords = buckets[c];
+                const hex = palette[c]?.hex || '#ffffff';
+                if (this.colorLuminance(hex) > 0.85) continue;
                 for (let i = 0; i < coords.length; i += 2) {
                     ctx.strokeRect(coords[i] * 50 + 4.5, coords[i + 1] * 50 + 4.5, 41, 41);
                 }
@@ -929,10 +1125,16 @@ class CanvasBackgroundController {
                 for (const key of ['scale', 'offsetX', 'offsetY']) this.state[key] = this.camera.from[key] + (this.camera.target[key] - this.camera.from[key]) * eased;
                 if (t === 1) this.camera = null;
             }
+            let removedBlocks = false;
             this.state.erasableBlocks = this.state.erasableBlocks.filter(block => {
                 if (block.isClicked) block.fadeProgress = Math.min(1, (time - block.fadeStartTime) / 200);
-                return block.fadeProgress < 1;
+                if (block.fadeProgress >= 1) {
+                    removedBlocks = true;
+                    return false;
+                }
+                return true;
             });
+            if (removedBlocks) this.rebuildErasableBlockIndex();
             this.effects = this.effects.filter(effect => (time - effect.start) < effect.duration);
             this.draw();
         }
@@ -941,7 +1143,7 @@ class CanvasBackgroundController {
 
     onBlockClick(callback) { this.onBlockClickCallback = callback; }
     getBlockInfo() { return this.state.erasableBlocks.map(block => ({ ...block })); }
-    clearAllBlocks() { this.state.erasableBlocks = []; }
+    clearAllBlocks() { this.state.erasableBlocks = []; this.erasableBlockIndex.clear(); }
     getPerformanceStats() {
         return { fps: Math.round(this.state.fps), blockCount: this.state.erasableBlocks.length, maxBlocks: this.state.maxErasableBlocks, frameCount: this.state.frameCount, canvasSize: { width: this.state.width, height: this.state.height }, performanceGood: this.state.fps >= 30 };
     }
@@ -953,5 +1155,6 @@ class CanvasBackgroundController {
         if (window.canvasSnakeDebug === this.snakeDebug) delete window.canvasSnakeDebug;
         this.listeners.forEach(remove => remove());
         this.themeManager.offThemeChange(this.onThemeChange);
+        this.themeManager.offPackChange?.(this.onPackChange);
     }
 }

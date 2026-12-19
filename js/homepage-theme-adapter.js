@@ -40,6 +40,23 @@ class HomepageThemeAdapter {
         this.root.style.setProperty('--canvas-highlight-color', canvasTheme.highlightColor);
         this.root.style.setProperty('--canvas-block-color', canvasTheme.blockColor);
         this.root.style.setProperty('--canvas-highlight-opacity', canvasTheme.highlightOpacity);
+
+        // Apply dynamic card spotlight/border glow matching every theme pack & sub-theme
+        const isDark = Boolean(themeConfig.isDark);
+        const packId = this.themeManager.getCurrentPackId?.() || 'classic';
+        if (packId === 'classic' && themeKey === 'light') {
+            this.root.style.setProperty('--card-glow', 'rgba(102, 126, 234, 0.14)');
+            this.root.style.setProperty('--card-border-glow', 'rgba(102, 126, 234, 0.78)');
+            this.root.style.setProperty('--card-hover-ring', 'rgba(102, 126, 234, 0.24)');
+        } else if (isDark) {
+            this.root.style.setProperty('--card-glow', `color-mix(in srgb, ${canvasTheme.highlightColor} 16%, transparent)`);
+            this.root.style.setProperty('--card-border-glow', `color-mix(in srgb, ${canvasTheme.highlightColor} 66%, transparent)`);
+            this.root.style.setProperty('--card-hover-ring', `color-mix(in srgb, ${canvasTheme.highlightColor} 24%, transparent)`);
+        } else {
+            this.root.style.setProperty('--card-glow', `color-mix(in srgb, ${homepageTheme.accentColor} 15%, transparent)`);
+            this.root.style.setProperty('--card-border-glow', `color-mix(in srgb, ${homepageTheme.accentColor} 72%, transparent)`);
+            this.root.style.setProperty('--card-hover-ring', `color-mix(in srgb, ${homepageTheme.accentColor} 24%, transparent)`);
+        }
         
         // Update specific elements
         this.updateProjectCards(themeConfig);
@@ -375,6 +392,9 @@ class HomepageThemeAdapter {
         
         // Add data attribute for CSS targeting
         body.setAttribute('data-theme', themeKey);
+        if (this.themeManager.getCurrentPackId) {
+            body.setAttribute('data-theme-pack', this.themeManager.getCurrentPackId());
+        }
     }
     
     /**
@@ -452,32 +472,10 @@ class HomepageThemeAdapter {
     }
     
     /**
-     * Set up smooth CSS transitions for theme changes
+     * Transitions are defined statically in assets/homepage.css.
      */
     setupSmoothTransitions() {
-        // Add transition styles to document head
-        const transitionStyles = `
-            <style id="theme-transitions">
-                /* Smooth transitions for theme changes without hijacking card 3D transforms */
-                body, .header h1, .header p, .stat-number, .stat-label, .theme-indicator {
-                    transition: 
-                        background-color 0.5s cubic-bezier(0.4, 0, 0.2, 1),
-                        color 0.5s cubic-bezier(0.4, 0, 0.2, 1),
-                        border-color 0.5s cubic-bezier(0.4, 0, 0.2, 1),
-                        box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1),
-                        text-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-                }
-            </style>
-        `;
-        
-        // Remove existing transition styles
-        const existingStyles = document.getElementById('theme-transitions');
-        if (existingStyles) {
-            existingStyles.remove();
-        }
-        
-        // Add new transition styles
-        document.head.insertAdjacentHTML('beforeend', transitionStyles);
+        document.getElementById('theme-transitions')?.remove();
     }
     
     /**

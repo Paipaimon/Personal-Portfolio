@@ -95,25 +95,55 @@ class ThemeSystemController {
                 this.themeManager.setTheme(targetTheme);
             });
         });
+
+        const packButton = document.getElementById('themePackButton');
+        if (packButton) {
+            packButton.addEventListener('click', () => {
+                const pack = this.themeManager.nextThemePack();
+                console.log(`Theme pack switched to: ${pack.id} (${pack.name})`);
+            });
+        }
+
+        this.themeManager.onPackChange(() => {
+            this.updateThemeIndicator(this.themeManager.getCurrentThemeKey());
+        });
         
-        // Initialize indicator with current theme
+        // Initialize indicator with current theme and pack
         this.updateThemeIndicator(this.themeManager.getCurrentThemeKey());
     }
 
     /**
-     * 更新主题指示器显示
+     * 更新主题指示器显示（同步当前整体主题方案的按钮颜色、名称与激活状态）
      */
     updateThemeIndicator(activeTheme) {
+        const pack = this.themeManager.getCurrentPack();
+        const palette = this.themeManager.getPaletteColors();
         const themeButtons = document.querySelectorAll('.theme-button');
         
-        themeButtons.forEach(button => {
-            const buttonTheme = button.getAttribute('data-theme');
-            if (buttonTheme === activeTheme) {
-                button.classList.add('active');
+        themeButtons.forEach((button, index) => {
+            const entry = palette[index];
+            if (entry) {
+                button.setAttribute('data-theme', entry.key);
+                button.style.background = entry.swatch;
+                button.title = `${entry.name}主题 (${index + 1})`;
+                button.setAttribute('aria-label', `${entry.name}主题`);
+                button.classList.toggle('active', entry.key === activeTheme);
             } else {
-                button.classList.remove('active');
+                const buttonTheme = button.getAttribute('data-theme');
+                button.classList.toggle('active', buttonTheme === activeTheme);
             }
         });
+
+        const packButton = document.getElementById('themePackButton');
+        const packName = document.getElementById('themePackName');
+        if (packName && pack) {
+            packName.textContent = pack.shortName || pack.name;
+        }
+        if (packButton && pack) {
+            const packList = this.themeManager.getAvailablePacks().map(p => p.name).join(' / ');
+            packButton.title = `当前整体主题：${pack.name}（点击切换：${packList}）`;
+            packButton.setAttribute('aria-label', `切换整体主题，当前为${pack.name}`);
+        }
     }
 
     /**
